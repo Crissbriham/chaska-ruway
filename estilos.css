@@ -462,7 +462,6 @@ form.es-vendedor .solo-vendedor { display: block; }
 
 
 
-
 /* ---------- Reseñas con hilo estilo TikTok (agregar al final de estilos.css) ---------- */
 [hidden] { display: none !important; }
 
@@ -492,6 +491,7 @@ form.es-vendedor .solo-vendedor { display: block; }
 .rs-form__botones { display: flex; gap: .5rem; margin-top: .5rem; }
 .rs-form__botones .boton { padding: .45rem .9rem; font-size: .9rem; }
 
+/* ---------- Menciones clicables (agregar también al final de estilos.css) ---------- */
 button.rs-mencion { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; }
 button.rs-mencion:hover { text-decoration: underline; }
 .rs-resp { padding: .4rem .6rem; margin: -.4rem -.6rem; border-radius: 6px; }
