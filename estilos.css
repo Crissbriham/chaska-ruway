@@ -490,51 +490,38 @@ form.es-vendedor .solo-vendedor { display: block; }
 .rs-form__botones .boton { padding: .45rem .9rem; font-size: .9rem; }
 
 /* =====================================================================
-   PARTE 2: hilos como burbujas de conversación
+   PARTE 2: hilos anidados (estilo Reddit) con sangría marcada
    ===================================================================== */
-.rs-ver {
-  display: inline-flex; align-items: center; gap: .4rem;
-  margin-top: .8rem; padding: .3rem .8rem;
-  border: 1px solid var(--linea); border-radius: 999px; background: var(--blanco);
-  color: var(--anil); font-size: .88rem;
-}
-.rs-ver:hover { border-color: var(--anil); background: var(--fondo); color: var(--anil); }
+.rd-hilo { margin-top: 1rem; }
+.rd-titulo { font-size: .88rem; font-weight: 700; color: var(--anil); margin-bottom: .4rem; }
 
-.rs-hilo {
-  margin: .8rem 0 0 1rem; padding: 0; border: 0;
-  display: grid; gap: .65rem;
-}
+.rd-nodo { margin-top: .7rem; }
+.rd-cabeza { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; font-size: .95rem; }
 
-/* Burbuja de respuesta */
-.rs-resp {
-  position: relative; margin: 0; padding: .7rem .95rem .6rem;
-  background: #F1F0EB; border: 1px solid var(--linea);
-  border-radius: 16px 16px 16px 4px;
-  max-width: 92%;
+.rd-colapsar {
+  flex: none; width: 1.4rem; height: 1.4rem; padding: 0;
+  display: grid; place-items: center;
+  border: 1px solid var(--linea); border-radius: 50%;
+  background: var(--blanco); color: var(--suave);
+  font: 700 .95rem/1 var(--sans); cursor: pointer;
 }
-.rs-resp__cabeza { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; font-size: .92rem; }
-.rs-resp .rs-texto { margin: .2rem 0 0; }
-.rs-resp .rs-acciones { margin-top: .35rem; gap: .9rem; }
+.rd-colapsar:hover { border-color: var(--cochinilla); color: var(--cochinilla); }
+.rd-resumen { color: var(--suave); font-size: .85rem; font-style: italic; }
+.rd-eliminado { color: var(--suave); }
 
-/* Respuesta del taller: resaltada y alineada a la derecha */
-.rs-resp:has(.rs-rol--vendedor) {
-  margin-left: auto;
-  background: #FFF7E3; border-color: #F0D9A8; border-left: 4px solid var(--qolle);
-  border-radius: 16px 16px 4px 16px;
+/* Cuerpo alineado con el nombre (debajo del botón −) */
+.rd-cuerpo { padding-left: 1.85rem; }
+
+/* Respuestas: corridas a la derecha, con línea guía a la izquierda */
+.rd-hijos {
+  margin-left: -1.15rem;      /* la línea queda justo bajo el botón − */
+  padding-left: 1.4rem;
+  border-left: 2px solid var(--linea);
 }
-
-.rs-mencion { color: var(--cochinilla); font-weight: 700; }
-button.rs-mencion { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; }
-button.rs-mencion:hover { text-decoration: underline; }
-
-/* Al saltar a una respuesta, se ilumina el borde */
-.rs-resaltado { animation: rs-resaltar 1.8s ease-out; }
-@keyframes rs-resaltar {
-  0%, 45% { box-shadow: 0 0 0 3px var(--qolle); }
-  100%    { box-shadow: 0 0 0 3px transparent; }
-}
+.rd-hijos:hover { border-left-color: #B9B7AD; }
+.rd-hijos--plano { margin-left: -1.15rem; padding-left: .5rem; }   /* niveles muy profundos: ya no se corren más */
 
 @media (max-width: 560px) {
-  .rs-hilo { margin-left: .4rem; }
-  .rs-resp { max-width: 100%; }
+  .rd-cuerpo { padding-left: 1.4rem; }
+  .rd-hijos { margin-left: -.9rem; padding-left: .9rem; }
 }
