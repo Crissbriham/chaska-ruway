@@ -490,38 +490,25 @@ form.es-vendedor .solo-vendedor { display: block; }
 .rs-form__botones .boton { padding: .45rem .9rem; font-size: .9rem; }
 
 /* =====================================================================
-   PARTE 2: hilos anidados (estilo Reddit) con sangría marcada
+   PARTE 2: hilos anidados con sangría, sin botones +/−
    ===================================================================== */
-.rd-hilo { margin-top: 1rem; }
-.rd-titulo { font-size: .88rem; font-weight: 700; color: var(--anil); margin-bottom: .4rem; }
+.rs-ver { display: block; margin-top: .7rem; color: var(--anil, #26306B); }
 
-.rd-nodo { margin-top: .7rem; }
-.rd-cabeza { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; font-size: .95rem; }
-
-.rd-colapsar {
-  flex: none; width: 1.4rem; height: 1.4rem; padding: 0;
-  display: grid; place-items: center;
-  border: 1px solid var(--linea); border-radius: 50%;
-  background: var(--blanco); color: var(--suave);
-  font: 700 .95rem/1 var(--sans); cursor: pointer;
-}
-.rd-colapsar:hover { border-color: var(--cochinilla); color: var(--cochinilla); }
-.rd-resumen { color: var(--suave); font-size: .85rem; font-style: italic; }
+.rd-hilo { margin-top: .5rem; }
+.rd-nodo { margin-top: .9rem; }
+.rd-cabeza { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .95rem; }
 .rd-eliminado { color: var(--suave); }
-
-/* Cuerpo alineado con el nombre (debajo del botón −) */
-.rd-cuerpo { padding-left: 1.85rem; }
 
 /* Respuestas: corridas a la derecha, con línea guía a la izquierda */
 .rd-hijos {
-  margin-left: -1.15rem;      /* la línea queda justo bajo el botón − */
-  padding-left: 1.4rem;
+  margin: .3rem 0 0 .35rem;
+  padding-left: 1rem;
   border-left: 2px solid var(--linea);
 }
 .rd-hijos:hover { border-left-color: #B9B7AD; }
-.rd-hijos--plano { margin-left: -1.15rem; padding-left: .5rem; }   /* niveles muy profundos: ya no se corren más */
+/* Niveles muy profundos: ya no se corren más */
+.rd-hijos--plano { margin-left: 0; padding-left: 0; border-left: 0; }
 
 @media (max-width: 560px) {
-  .rd-cuerpo { padding-left: 1.4rem; }
-  .rd-hijos { margin-left: -.9rem; padding-left: .9rem; }
+  .rd-hijos { margin-left: .2rem; padding-left: .7rem; }
 }
