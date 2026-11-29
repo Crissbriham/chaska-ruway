@@ -46,6 +46,16 @@ function obtenerRelacionados($id, $limite = 4) {
 }
 
 
+/* Devuelve el id del pedido más reciente (no cancelado) donde compró el producto, o null */
+function pedidoDeCompra($id_comprador, $id_producto) {
+    $f = fila("SELECT pe.id_pedido FROM Pedidos pe JOIN Detalle_Pedidos d ON d.id_pedido = pe.id_pedido
+               WHERE pe.id_comprador = ? AND d.id_producto = ? AND pe.estado_pedido <> 'Cancelado'
+               ORDER BY pe.fecha_pedido DESC LIMIT 1", "ii", $id_comprador, $id_producto);
+    return $f ? (int)$f['id_pedido'] : null;
+}
+
+
+
 
 /* ---------- Favoritos ---------- */
 function obtenerIdsFavoritos($id_comprador) {

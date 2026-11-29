@@ -12,3 +12,6 @@ if ($conexion->connect_error) {
 
 $conexion->set_charset('utf8mb4');
 ?>
+
+define('API_RESENAS_URL', 'http://158.23.24.60:3000/api/resenas');
+define('API_RESENAS_KEY', 'una-clave-larga-y-secreta');
