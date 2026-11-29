@@ -1,5 +1,5 @@
 <?php
-/* Recibe los formularios pequeños (favoritos, carrito, reseñas) y redirige de vuelta. */
+/* Recibe los formularios pequeños (favoritos, carrito) y redirige de vuelta. */
 require_once 'includes/helpers.php';
 require_once 'modelo/productos.php';
 require_once 'modelo/carrito.php';
@@ -42,25 +42,5 @@ if ($accion === 'cantidad' || $accion === 'quitar') {
     ir('carrito.php');
 }
 
-/* Publicar reseña (solo si compró el producto) */
-if ($accion === 'resena') {
-    $idp = (int)($_POST['id_producto'] ?? 0);
-    $destino = 'producto.php?id=' . $idp;
-    exigirSesion($destino);
-    $punt = (int)($_POST['puntuacion'] ?? 0);
-    $titulo = trim($_POST['titulo'] ?? '');
-    $titulo = function_exists('mb_substr') ? mb_substr($titulo, 0, 150) : substr($titulo, 0, 150);
-    $comentario = trim($_POST['comentario'] ?? '');
-    $pedido = pedidoDeCompra($idc, $idp);
-
-    if ($punt < 1 || $punt > 5) avisar('Elige de 1 a 5 estrellas.', 'error');
-    elseif (!$pedido) avisar('Solo puedes reseñar productos que hayas comprado.', 'error');
-    elseif (yaReseno($idc, $idp)) avisar('Ya publicaste una reseña de este producto.', 'error');
-    else {
-        publicarResena($idp, $idc, $pedido, $punt, $titulo, $comentario);
-        avisar('Tu reseña está publicada.');
-    }
-    ir($destino . '#resenas');
-}
 
 ir('index.php');

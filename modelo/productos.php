@@ -45,25 +45,7 @@ function obtenerRelacionados($id, $limite = 4) {
     return filas(SQL_PRODUCTO . " WHERE p.id_producto <> ? AND p.stock > 0 AND p.visible = 1 ORDER BY RAND() LIMIT " . (int)$limite, "i", $id);
 }
 
-function obtenerResenas($id_producto) {
-    return [];
-}
 
-/* Devuelve el id del pedido más reciente (no cancelado) donde compró el producto, o null */
-function pedidoDeCompra($id_comprador, $id_producto) {
-    $f = fila("SELECT pe.id_pedido FROM Pedidos pe JOIN Detalle_Pedidos d ON d.id_pedido = pe.id_pedido
-               WHERE pe.id_comprador = ? AND d.id_producto = ? AND pe.estado_pedido <> 'Cancelado'
-               ORDER BY pe.fecha_pedido DESC LIMIT 1", "ii", $id_comprador, $id_producto);
-    return $f ? (int)$f['id_pedido'] : null;
-}
-
-function yaReseno($id_comprador, $id_producto) {
-    return false;
-}
-
-function publicarResena($id_producto, $id_comprador, $id_pedido, $puntuacion, $titulo, $comentario) {
-    return true;
-}
 
 /* ---------- Favoritos ---------- */
 function obtenerIdsFavoritos($id_comprador) {
