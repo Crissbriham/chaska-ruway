@@ -1,11 +1,15 @@
-/* Reseñas del producto, con hilo de respuestas estilo TikTok.
+/* Reseñas del producto, con hilos anidados estilo Reddit.
    El navegador solo habla con resenas_api.php (PHP valida la sesión y los permisos).
-   Necesita en producto.php:  const PRODUCTO_ID = <id del producto>; */
+   Necesita en producto.php:  const PRODUCTO_ID = <id del producto>;
+
+   Cómo se arma el árbol: cada respuesta guarda en responde_a el id del comentario al que contesta
+   (null si contesta a la reseña). Con eso el árbol se construye aquí, sin cambiar la API ni PHP. */
 const API_RESENAS = 'resenas_api.php';
+const NIVEL_MAXIMO_SANGRIA = 6;   // desde este nivel los comentarios dejan de correrse a la derecha
 
 const estado = {
   datos: null,          // última respuesta de resenas_api.php
-  abiertas: new Set(),  // reseñas con el hilo desplegado
+  colapsados: new Set(),// comentarios contraídos (se esconden junto con todas sus respuestas)
   respondiendo: null,   // { idResena, idRespuesta, username } o null
   borrador: ''          // texto que se está escribiendo en la respuesta
 };
@@ -83,7 +87,7 @@ async function cargarResenas() {
   }
 }
 
-/* ---------- Dibujo ---------- */
+/* ---------- Dibujo general ---------- */
 function dibujar() {
   const d = estado.datos;
 
@@ -109,19 +113,19 @@ function dibujar() {
     : '<div class="caja"><p class="ayuda">Todavía no hay reseñas para este producto.</p></div>';
 }
 
-function botonLike(accion, idResena, idRespuesta, likes, dioLike, permitido, sesion) {
-  // Con sesión iniciada, el propio comentario no se puede likear: se muestra solo el contador
-  if (sesion && !permitido) return `<span class="rs-like rs-like--fijo">♡ ${likes}</span>`;
+function botonVoto(accion, idResena, idRespuesta, likes, dioLike, permitido, sesion) {
+  // Con sesión iniciada, el propio comentario no se puede votar: se muestra solo el contador
+  if (sesion && !permitido) return `<span class="rs-like rs-like--fijo" title="Tu propio comentario">▲ ${likes}</span>`;
   const datos = `data-accion="${accion}" data-resena="${escaparHTML(idResena)}"`
     + (idRespuesta ? ` data-resp="${escaparHTML(idRespuesta)}"` : '');
   return `<button type="button" class="rs-like${dioLike ? ' rs-like--on' : ''}" ${datos}
-            aria-pressed="${dioLike}" aria-label="${dioLike ? 'Quitar like' : 'Dar like'}">${dioLike ? '♥' : '♡'} ${likes}</button>`;
+            aria-pressed="${dioLike}" aria-label="${dioLike ? 'Quitar voto' : 'Votar a favor'}">▲ ${likes}</button>`;
 }
 
 function htmlFormRespuesta(idResena, idRespuesta) {
   const r = estado.respondiendo;
   if (!r || r.idResena !== idResena || (r.idRespuesta || null) !== (idRespuesta || null)) return '';
-  const para = r.username ? `Respondiendo a @${escaparHTML(r.username)}…` : 'Escribe una respuesta…';
+  const para = r.username ? `Responder a ${escaparHTML(r.username)}…` : 'Escribe una respuesta…';
   return `
     <div class="rs-form">
       <label class="sr" for="rs-texto">${para}</label>
@@ -133,88 +137,97 @@ function htmlFormRespuesta(idResena, idRespuesta) {
     </div>`;
 }
 
-function htmlRespuesta(h, idResena, sesion, indice) {
-  const esVendedor = h.rol_usuario === 'Vendedor';
+/* ---------- Árbol de comentarios ----------
+   Cada nodo: { h: respuesta, hijos: [nodos] }.
+   Si un comentario fue eliminado pero tenía respuestas, estas se agrupan bajo un nodo
+   "fantasma" ({ h: null, id }) que se dibuja como [comentario eliminado]. */
+function construirArbol(respuestas) {
+  const nodos = new Map();
+  respuestas.forEach((h) => nodos.set(h.id_respuesta, { h, hijos: [] }));
 
-  // @usuario: si el comentario respondido sigue existiendo, la mención lleva hasta él
-  let mencion = '';
-  if (h.responde_a && h.responde_a.username) {
-    const nombre = '@' + escaparHTML(h.responde_a.username);
-    const original = indice.get(h.responde_a.id_respuesta);
-    if (original) {
-      const texto = String(original.comentario || '');
-      const vista = texto.length > 80 ? texto.slice(0, 80) + '…' : texto;
-      mencion = `<button type="button" class="rs-mencion" data-accion="ir_a_respuesta"
-                   data-destino="resp-${escaparHTML(original.id_respuesta)}"
-                   title="${escaparHTML('Respondiendo a: ' + vista)}">${nombre}</button> `;
+  const raiz = [];
+  const fantasmas = new Map();
+
+  respuestas.forEach((h) => {
+    const nodo = nodos.get(h.id_respuesta);
+    const padre = h.responde_a && h.responde_a.id_respuesta;
+
+    if (!padre || padre === h.id_respuesta) {
+      raiz.push(nodo);                        // responde directamente a la reseña
+    } else if (nodos.has(padre)) {
+      nodos.get(padre).hijos.push(nodo);      // responde a otro comentario
     } else {
-      mencion = `<span class="rs-mencion">${nombre}</span> `;
+      if (!fantasmas.has(padre)) {            // el comentario al que respondía ya no existe
+        const fantasma = { h: null, id: padre, hijos: [] };
+        fantasmas.set(padre, fantasma);
+        raiz.push(fantasma);
+      }
+      fantasmas.get(padre).hijos.push(nodo);
     }
-  }
-  const idR = escaparHTML(h.id_respuesta);
+  });
+  return raiz;
+}
+
+function contarDescendientes(nodo) {
+  return nodo.hijos.reduce((suma, hijo) => suma + 1 + contarDescendientes(hijo), 0);
+}
+
+function htmlNodo(nodo, idResena, sesion, nivel) {
+  const idNodo = nodo.h ? nodo.h.id_respuesta : 'x-' + nodo.id;
+  const idN = escaparHTML(idNodo);
   const idRes = escaparHTML(idResena);
-  return `
-    <div class="rs-resp" id="resp-${idR}">
-      <div class="rs-resp__cabeza">
-        <strong>${escaparHTML(h.username)}</strong>
-        <span class="rs-rol${esVendedor ? ' rs-rol--vendedor' : ''}">${escaparHTML(h.rol_usuario)}</span>
-        <span class="rs-fecha">${escaparHTML(tiempoRelativo(h.fecha))}</span>
-      </div>
-      <p class="rs-texto">${mencion}${textoHTML(h.comentario)}</p>
+  const colapsado = estado.colapsados.has(idNodo);
+  const ocultas = contarDescendientes(nodo);
+
+  const botonColapsar = `<button type="button" class="rd-colapsar" data-accion="alternar_nodo" data-nodo="${idN}"
+      aria-expanded="${!colapsado}" aria-label="${colapsado ? 'Expandir' : 'Contraer'} comentario">${colapsado ? '+' : '−'}</button>`;
+  const resumen = colapsado && ocultas > 0
+    ? `<span class="rd-resumen">${ocultas} ${ocultas === 1 ? 'respuesta oculta' : 'respuestas ocultas'}</span>` : '';
+
+  let cabeza;
+  let cuerpo = '';
+  if (nodo.h) {
+    const h = nodo.h;
+    const esVendedor = h.rol_usuario === 'Vendedor';
+    const idR = escaparHTML(h.id_respuesta);
+    cabeza = `${botonColapsar}
+      <strong>${escaparHTML(h.username)}</strong>
+      <span class="rs-rol${esVendedor ? ' rs-rol--vendedor' : ''}">${escaparHTML(h.rol_usuario)}</span>
+      <span class="rs-fecha">${escaparHTML(tiempoRelativo(h.fecha))}</span>${resumen}`;
+    cuerpo = `
+      <p class="rs-texto">${textoHTML(h.comentario)}</p>
       <div class="rs-acciones">
-        ${botonLike('like_respuesta', idResena, h.id_respuesta, h.likes, h.dio_like, h.permisos.dar_like, sesion)}
+        ${botonVoto('like_respuesta', idResena, h.id_respuesta, h.likes, h.dio_like, h.permisos.dar_like, sesion)}
         <button type="button" class="rs-enlace" data-accion="abrir_respuesta"
                 data-resena="${idRes}" data-resp="${idR}" data-usuario="${escaparHTML(h.username)}">Responder</button>
         ${h.permisos.eliminar
           ? `<button type="button" class="rs-enlace rs-enlace--peligro" data-accion="eliminar_respuesta"
                      data-resena="${idRes}" data-resp="${idR}">Eliminar</button>` : ''}
       </div>
-      ${htmlFormRespuesta(idResena, h.id_respuesta)}
+      ${htmlFormRespuesta(idResena, h.id_respuesta)}`;
+  } else {
+    cabeza = `${botonColapsar}<em class="rd-eliminado">[comentario eliminado]</em>${resumen}`;
+  }
+
+  const plano = nivel >= NIVEL_MAXIMO_SANGRIA ? ' rd-hijos--plano' : '';
+  const hijos = nodo.hijos.length
+    ? `<div class="rd-hijos${plano}">${nodo.hijos.map((x) => htmlNodo(x, idResena, sesion, nivel + 1)).join('')}</div>` : '';
+
+  return `
+    <div class="rd-nodo"${nodo.h ? ` id="resp-${idN}"` : ''}>
+      <div class="rd-cabeza">${cabeza}</div>
+      ${colapsado ? '' : `<div class="rd-cuerpo">${cuerpo}${hijos}</div>`}
     </div>`;
-}
-
-/* Ordena el hilo para que cada respuesta quede justo debajo del comentario al que responde.
-   Las respuestas directas a la reseña van en orden cronológico; después de cada comentario
-   vienen las respuestas que recibió (también en orden cronológico). */
-function ordenarHilo(respuestas) {
-  const ids = new Set(respuestas.map((h) => h.id_respuesta));
-  const hijos = new Map();   // id del comentario -> respuestas que recibió
-  const raiz = [];           // respuestas directas a la reseña
-
-  respuestas.forEach((h) => {
-    const padre = h.responde_a && h.responde_a.id_respuesta;
-    if (padre && padre !== h.id_respuesta && ids.has(padre)) {
-      if (!hijos.has(padre)) hijos.set(padre, []);
-      hijos.get(padre).push(h);
-    } else {
-      raiz.push(h);
-    }
-  });
-
-  const salida = [];
-  const vistos = new Set();
-  const agregar = (h) => {
-    if (vistos.has(h.id_respuesta)) return;
-    vistos.add(h.id_respuesta);
-    salida.push(h);
-    (hijos.get(h.id_respuesta) || []).forEach(agregar);
-  };
-  raiz.forEach(agregar);
-  respuestas.forEach(agregar);   // por seguridad: nada se queda fuera
-  return salida;
 }
 
 function htmlResena(r, sesion) {
   const id = escaparHTML(r.id);
-  const abierta = estado.abiertas.has(r.id);
   const n = r.total_respuestas;
-  const indice = new Map(r.respuestas.map((x) => [x.id_respuesta, x]));
-
   const hilo = n > 0 ? `
-    <button type="button" class="rs-enlace rs-ver" data-accion="alternar_hilo" data-resena="${id}" aria-expanded="${abierta}">
-      ${abierta ? 'Ocultar respuestas' : `Ver ${n} ${n === 1 ? 'respuesta' : 'respuestas'}`}
-    </button>
-    ${abierta ? `<div class="rs-hilo">${ordenarHilo(r.respuestas).map((h) => htmlRespuesta(h, r.id, sesion, indice)).join('')}</div>` : ''}` : '';
+    <div class="rd-hilo">
+      <div class="rd-titulo">${n} ${n === 1 ? 'comentario' : 'comentarios'}</div>
+      ${construirArbol(r.respuestas).map((nodo) => htmlNodo(nodo, r.id, sesion, 0)).join('')}
+    </div>` : '';
 
   return `
     <article class="resena rs-resena" id="resena-${id}">
@@ -226,8 +239,8 @@ function htmlResena(r, sesion) {
       ${r.comentario ? `<p>${textoHTML(r.comentario)}</p>` : ''}
       <span class="resena__autor">Por <strong>${escaparHTML(r.username)}</strong> · ${escaparHTML(tiempoRelativo(r.fecha_publicacion) || 'Reciente')}</span>
       <div class="rs-acciones">
-        ${botonLike('like_resena', r.id, null, r.likes, r.dio_like, r.permisos.dar_like, sesion)}
-        <button type="button" class="rs-enlace" data-accion="abrir_respuesta" data-resena="${id}">Responder</button>
+        ${botonVoto('like_resena', r.id, null, r.likes, r.dio_like, r.permisos.dar_like, sesion)}
+        <button type="button" class="rs-enlace" data-accion="abrir_respuesta" data-resena="${id}">Comentar</button>
         ${r.permisos.eliminar
           ? `<button type="button" class="rs-enlace rs-enlace--peligro" data-accion="eliminar_resena" data-resena="${id}">Eliminar</button>` : ''}
       </div>
@@ -270,20 +283,11 @@ async function manejarClic(ev) {
 
   try {
     switch (accion) {
-      case 'alternar_hilo':
-        if (estado.abiertas.has(idResena)) estado.abiertas.delete(idResena);
-        else estado.abiertas.add(idResena);
+      case 'alternar_nodo': {
+        const nodo = boton.dataset.nodo;
+        if (estado.colapsados.has(nodo)) estado.colapsados.delete(nodo);
+        else estado.colapsados.add(nodo);
         dibujar();
-        break;
-
-      case 'ir_a_respuesta': {
-        const destino = document.getElementById(boton.dataset.destino);
-        if (destino) {
-          destino.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          destino.classList.remove('rs-resaltado');
-          void destino.offsetWidth;   // reinicia la animación si se hace clic varias veces
-          destino.classList.add('rs-resaltado');
-        }
         break;
       }
 
@@ -291,7 +295,6 @@ async function manejarClic(ev) {
         if (!estado.datos.sesion) { window.location.href = 'login.php'; return; }
         estado.respondiendo = { idResena, idRespuesta: idRespuesta || null, username: boton.dataset.usuario || null };
         estado.borrador = '';
-        if (idRespuesta) estado.abiertas.add(idResena);
         dibujar();
         { const campo = porId('rs-texto'); if (campo) campo.focus(); }
         break;
@@ -319,7 +322,6 @@ async function manejarClic(ev) {
         } finally {
           boton.disabled = false;
         }
-        estado.abiertas.add(destino.idResena);
         estado.respondiendo = null;
         estado.borrador = '';
         await cargarResenas();
@@ -339,7 +341,7 @@ async function manejarClic(ev) {
         break;
 
       case 'eliminar_respuesta':
-        if (!confirm('¿Eliminar esta respuesta?')) return;
+        if (!confirm('¿Eliminar este comentario? Sus respuestas se conservarán.')) return;
         await llamar({ accion, id_resena: idResena, id_respuesta: idRespuesta });
         await cargarResenas();
         break;
@@ -356,7 +358,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const lista = porId('lista-resenas');
   if (lista) {
     lista.addEventListener('click', manejarClic);
-    // Guarda lo escrito para no perderlo cuando la lista se vuelve a dibujar (por ejemplo, tras un like)
+    // Guarda lo escrito para no perderlo cuando la lista se vuelve a dibujar (por ejemplo, tras un voto)
     lista.addEventListener('input', (ev) => {
       if (ev.target.id === 'rs-texto') estado.borrador = ev.target.value;
     });
