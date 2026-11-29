@@ -459,3 +459,35 @@ form.es-vendedor .solo-vendedor { display: block; }
 .disponibles { margin: .25rem 0 .5rem; color: var(--suave); }
 .disponibles strong { color: var(--ok); font-size: 1.15rem; }
 .tarjeta__mio { position: absolute; top: .7rem; right: .7rem; background: var(--qolle); color: var(--noche); font-weight: 700; font-size: .82rem; padding: .2rem .6rem; border-radius: 999px; }
+
+
+
+
+/* ---------- Reseñas con hilo estilo TikTok (agregar al final de estilos.css) ---------- */
+[hidden] { display: none !important; }
+
+.rs-cabeza { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.rs-etiqueta { font-size: .8rem; font-weight: 700; padding: .1rem .6rem; border-radius: 999px; background: #E2EFE4; color: var(--ok, #2F6B3F); }
+
+.rs-acciones { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: .6rem; }
+.rs-like { background: none; border: 0; padding: .2rem 0; font: inherit; font-size: .95rem; color: var(--suave, #5A5E73); cursor: pointer; }
+.rs-like:hover, .rs-like--on { color: var(--cochinilla, #A8174A); }
+.rs-like--fijo { cursor: default; }
+.rs-like--fijo:hover { color: var(--suave, #5A5E73); }
+.rs-enlace { background: none; border: 0; padding: .2rem 0; font: inherit; font-size: .92rem; font-weight: 700; color: var(--suave, #5A5E73); cursor: pointer; }
+.rs-enlace:hover { color: var(--cochinilla, #A8174A); }
+.rs-enlace--peligro { font-weight: 400; text-decoration: underline; }
+.rs-ver { display: block; margin-top: .7rem; color: var(--anil, #26306B); }
+
+.rs-hilo { margin-top: .6rem; padding-left: 1rem; border-left: 2px solid var(--linea, #DCDBD3); display: grid; gap: 1rem; }
+.rs-resp__cabeza { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .95rem; }
+.rs-rol { font-size: .75rem; font-weight: 700; padding: .05rem .5rem; border-radius: 999px; background: #ECEBE6; color: var(--suave, #5A5E73); }
+.rs-rol--vendedor { background: var(--cochinilla, #A8174A); color: #fff; }
+.rs-fecha { color: var(--suave, #5A5E73); font-size: .85rem; }
+.rs-texto { margin: .25rem 0 0; }
+.rs-mencion { color: var(--anil, #26306B); font-weight: 700; }
+
+.rs-form { margin-top: .75rem; }
+.rs-input { min-height: 64px; }
+.rs-form__botones { display: flex; gap: .5rem; margin-top: .5rem; }
+.rs-form__botones .boton { padding: .45rem .9rem; font-size: .9rem; }

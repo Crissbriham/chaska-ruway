@@ -86,13 +86,13 @@ include 'includes/cabecera.php';
     <section id="resenas" class="resenas">
       <div>
         <h2>Reseñas</h2>
-        <p id="estado-api-mongo" style="font-size:0.82rem;font-weight:600;margin-bottom:0.5rem;">Conectando con MongoDB...</p>
-        <div id="resumen-resenas-mongo">
+        <div id="resumen-resenas">
           <p class="ayuda">Cargando calificaciones...</p>
         </div>
 
         <div style="margin-top:1.5rem">
-          <form id="form-resena-mongo" class="caja">
+          <p id="aviso-resenar" class="ayuda" hidden></p>
+          <form id="form-resena" class="caja" hidden>
             <h3 style="margin-top:0;font-size:1.05rem;">Deja tu reseña</h3>
             <fieldset class="elegir-estrellas">
               <legend>Tu calificación</legend>
@@ -102,40 +102,31 @@ include 'includes/cabecera.php';
               <?php endfor; ?>
             </fieldset>
             <div class="campo">
-              <label for="mongo-username">Tu usuario</label>
-              <input type="text" id="mongo-username" required placeholder="Ej. diego_andes" value="<?= $idv ? 'Taller_Artesano' : '' ?>">
-            </div>
-            <div class="campo">
-              <label for="mongo-etiqueta">Tipo de perfil</label>
-              <select id="mongo-etiqueta">
-                <option value="Compra Verificada">Compra Verificada</option>
-                <option value="Visitante">Visitante</option>
-                <option value="Artesano Verificado">Artesano Verificado</option>
-              </select>
-            </div>
-            <div class="campo">
               <label for="titulo">Título</label>
-              <input type="text" id="titulo" maxlength="150" required placeholder="Resume tu experiencia">
+              <input type="text" id="titulo" maxlength="150" placeholder="Resume tu experiencia">
             </div>
             <div class="campo">
               <label for="comentario">Comentario</label>
-              <textarea id="comentario" required placeholder="¿Cómo llegó? ¿Qué te pareció la pieza?"></textarea>
+              <textarea id="comentario" required maxlength="1000" placeholder="¿Cómo llegó? ¿Qué te pareció la pieza?"></textarea>
             </div>
-            <button id="btn-publicar-mongo" class="boton" type="submit">Publicar reseña</button>
+            <button id="btn-publicar-resena" class="boton" type="submit">Publicar reseña</button>
           </form>
         </div>
       </div>
 
-      <div id="lista-resenas-mongo">
-        <p class="ayuda">Cargando reseñas desde MongoDB...</p>
+      <div>
+        <div id="mensaje-resenas" role="alert" hidden></div>
+        <div id="lista-resenas">
+          <p class="ayuda">Cargando reseñas...</p>
+        </div>
       </div>
     </section>
 
     <script>
       const PRODUCTO_ID = <?= (int)$p['id_producto'] ?>;
-      const COMPRADOR_ID = <?= (int)($idu ?? 0) ?>;
     </script>
-   <script src="js/resenas-mongo.js?v=<?= time() ?>"></script>
+    <script src="js/resenas-mongo.js"></script>
+
 
     <?php if ($relacionados): ?>
       <section class="seccion">

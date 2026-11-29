@@ -1,339 +1,308 @@
-const API_RESENAS = 'http://158.23.24.60:3000/api/resenas';
-const STORAGE_MIS_RESENAS = 'chaska_mis_resenas';
-const STORAGE_MIS_RESPUESTAS = 'chaska_mis_respuestas';
-const MAX_HILOS_VISIBLES = 3;
+/* Reseñas del producto, con hilo de respuestas estilo TikTok.
+   El navegador solo habla con resenas_api.php (PHP valida la sesión y los permisos).
+   Necesita en producto.php:  const PRODUCTO_ID = <id del producto>; */
+const API_RESENAS = 'resenas_api.php';
 
-let cacheResenas = [];
-let hilosExpandidos = {};
+const estado = {
+  datos: null,          // última respuesta de resenas_api.php
+  abiertas: new Set(),  // reseñas con el hilo desplegado
+  respondiendo: null,   // { idResena, idRespuesta, username } o null
+  borrador: ''          // texto que se está escribiendo en la respuesta
+};
 
-function escaparHTML(texto) {
-  const div = document.createElement('div');
-  div.textContent = texto ?? '';
-  return div.innerHTML;
+const porId = (id) => document.getElementById(id);
+
+/* ---------- Utilidades ---------- */
+function escaparHTML(t) {
+  const mapa = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(t ?? '').replace(/[&<>"']/g, (c) => mapa[c]);
 }
 
-function obtenerLocalArray(clave) {
-  try {
-    const data = JSON.parse(localStorage.getItem(clave));
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
-}
-
-function registrarEnLocal(clave, id) {
-  if (!id) return;
-  const actuales = obtenerLocalArray(clave);
-  if (!actuales.includes(id)) {
-    actuales.push(id);
-    localStorage.setItem(clave, JSON.stringify(actuales));
-  }
-}
-
-function esResenaPropia(r) {
-  const porSesion = Number(COMPRADOR_ID) > 0 && Number(r.id_comprador) === Number(COMPRADOR_ID);
-  const porNavegador = obtenerLocalArray(STORAGE_MIS_RESENAS).includes(r._id);
-  return porSesion || porNavegador;
-}
-
-function esRespuestaPropia(h) {
-  const porSesion = Number(COMPRADOR_ID) > 0 && Number(h.id_comprador) === Number(COMPRADOR_ID);
-  const porNavegador = Boolean(h.id_respuesta) && obtenerLocalArray(STORAGE_MIS_RESPUESTAS).includes(h.id_respuesta);
-  return porSesion || porNavegador;
+function textoHTML(t) {
+  return escaparHTML(t).replace(/\n/g, '<br>');
 }
 
 function dibujarEstrellas(puntuacion) {
-  const n = Math.max(1, Math.min(5, Math.round(Number(puntuacion) || 5)));
-  return `<span style="color:#d99b26;letter-spacing:2px;font-size:1.1rem;" aria-label="${n} de 5 estrellas">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
+  const n = Math.max(0, Math.min(5, Math.round(Number(puntuacion) || 0)));
+  const estrellas = [1, 2, 3, 4, 5].map((i) => `<span${i <= n ? ' class="on"' : ''}>★</span>`).join('');
+  return `<span class="estrellas" role="img" aria-label="${n} de 5 estrellas">${estrellas}</span>`;
 }
 
-async function cargarResenasMongo() {
-  const contenedorLista = document.getElementById('lista-resenas-mongo');
-  const resumenBox = document.getElementById('resumen-resenas-mongo');
-  const estadoApi = document.getElementById('estado-api-mongo');
+function tiempoRelativo(iso) {
+  if (!iso) return '';
+  const fecha = new Date(iso);
+  if (isNaN(fecha)) return '';
+  const seg = Math.floor((Date.now() - fecha.getTime()) / 1000);
+  if (seg < 60) return 'hace un momento';
+  const min = Math.floor(seg / 60);
+  if (min < 60) return `hace ${min} min`;
+  const horas = Math.floor(min / 60);
+  if (horas < 24) return `hace ${horas} h`;
+  const dias = Math.floor(horas / 24);
+  if (dias < 30) return `hace ${dias} ${dias === 1 ? 'día' : 'días'}`;
+  return fecha.toLocaleDateString('es-PE');
+}
 
+function mostrarMensaje(texto, tipo = 'error') {
+  const caja = porId('mensaje-resenas');
+  if (!caja) return;
+  caja.textContent = texto;
+  caja.className = 'aviso' + (tipo === 'error' ? ' aviso--error' : '');
+  caja.hidden = !texto;
+}
+
+/* ---------- Comunicación con resenas_api.php ---------- */
+async function llamar(cuerpo) {
+  const res = await fetch(API_RESENAS, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify({ id_producto: PRODUCTO_ID, ...cuerpo })
+  });
+  if (res.status === 401) {
+    window.location.href = 'login.php';
+    throw new Error('Inicia sesión para continuar.');
+  }
+  const datos = await res.json().catch(() => null);
+  if (!res.ok || !datos || !datos.ok) throw new Error((datos && datos.error) || 'Error ' + res.status);
+  return datos;
+}
+
+async function cargarResenas() {
   try {
-    const respuesta = await fetch(API_RESENAS);
-    if (!respuesta.ok) throw new Error('Error HTTP ' + respuesta.status);
-    const data = await respuesta.json();
-
-    const todas = Array.isArray(data.datos) ? data.datos : [];
-    cacheResenas = todas
-      .filter(r => Number(r.id_producto) === Number(PRODUCTO_ID))
-      .reverse();
-
-    if (estadoApi) {
-      estadoApi.textContent = '● Conectado a MongoDB (API REST :3000)';
-      estadoApi.style.color = '#1b7a3d';
-    }
-
-    if (cacheResenas.length > 0) {
-      const suma = cacheResenas.reduce((acc, r) => acc + (Number(r.puntuacion) || 0), 0);
-      const promedio = (suma / cacheResenas.length).toFixed(1);
-      resumenBox.innerHTML = `
-        <div class="resumen-nota">${promedio}</div>
-        ${dibujarEstrellas(promedio)}
-        <span class="nota">${cacheResenas.length} ${cacheResenas.length === 1 ? 'reseña' : 'reseñas'} en MongoDB</span>
-      `;
-    } else {
-      resumenBox.innerHTML = `<p class="ayuda">Todavía nadie ha reseñado este producto. ¡Sé el primero!</p>`;
-    }
-
-    if (cacheResenas.length === 0) {
-      contenedorLista.innerHTML = `<div class="caja"><p class="ayuda">No hay reseñas registradas para este producto en MongoDB aún.</p></div>`;
-      return;
-    }
-
-    contenedorLista.innerHTML = cacheResenas.map(r => renderizarTarjetaResena(r)).join('');
+    const res = await fetch(`${API_RESENAS}?id_producto=${encodeURIComponent(PRODUCTO_ID)}`, {
+      headers: { 'Accept': 'application/json' }
+    });
+    const datos = await res.json().catch(() => null);
+    if (!res.ok || !datos || !datos.ok) throw new Error((datos && datos.error) || 'Error ' + res.status);
+    estado.datos = datos;
+    mostrarMensaje('');
+    dibujar();
   } catch (err) {
-    if (estadoApi) {
-      estadoApi.textContent = '● Sin conexión con API REST (:3000)';
-      estadoApi.style.color = '#b02a2a';
-    }
-    contenedorLista.innerHTML = `<p class="aviso aviso--error">No se pudieron cargar las reseñas desde MongoDB: ${escaparHTML(err.message)}</p>`;
+    porId('lista-resenas').innerHTML =
+      '<p class="aviso aviso--error">No se pudieron cargar las reseñas: ' + escaparHTML(err.message) + '</p>';
   }
 }
 
-function renderizarTarjetaResena(r) {
-  const autor = r.perfil_comprador?.username || 'Usuario_Chaska';
-  const etiqueta = r.perfil_comprador?.etiqueta || 'Compra Verificada';
-  const likes = Number(r.likes) || 0;
-  const fecha = r.fecha_publicacion ? new Date(r.fecha_publicacion).toLocaleDateString('es-PE') : 'Reciente';
-  const hilos = Array.isArray(r.hilos_respuesta) ? r.hilos_respuesta : [];
-  const expandido = Boolean(hilosExpandidos[r._id]);
+/* ---------- Dibujo ---------- */
+function dibujar() {
+  const d = estado.datos;
 
-  const hilosMostrados = expandido ? hilos : hilos.slice(-MAX_HILOS_VISIBLES);
-  const ocultos = hilos.length - hilosMostrados.length;
+  porId('resumen-resenas').innerHTML = d.total > 0
+    ? `<div class="resumen-nota">${Number(d.promedio).toFixed(1)}</div>
+       ${dibujarEstrellas(d.promedio)}
+       <span class="nota">${d.total} ${d.total === 1 ? 'reseña' : 'reseñas'}</span>`
+    : '<p class="ayuda">Todavía nadie ha reseñado este producto.</p>';
 
-  const botonExpandir = hilos.length > MAX_HILOS_VISIBLES
-    ? `<button type="button" class="enlace-boton" style="font-size:0.83rem;margin-top:0.6rem;display:inline-block;" onclick="alternarHilos('${r._id}')">
-        ${expandido ? '▲ Ocultar respuestas anteriores' : `▼ Ver ${ocultos} ${ocultos === 1 ? 'respuesta anterior' : 'respuestas anteriores'} (${hilos.length} en total)`}
-       </button>`
-    : '';
+  const motivos = {
+    login: '<a href="login.php">Inicia sesión</a> para reseñar productos que hayas comprado.',
+    vendedor: 'Estás con una cuenta de vendedor: las reseñas las publican los compradores.',
+    sin_compra: 'Podrás dejar una reseña cuando compres este producto.',
+    ya_reseno: 'Ya publicaste tu reseña de este producto.'
+  };
+  porId('form-resena').hidden = !d.puede_resenar;
+  const aviso = porId('aviso-resenar');
+  aviso.hidden = d.puede_resenar;
+  aviso.innerHTML = d.puede_resenar ? '' : (motivos[d.motivo_no_resenar] || '');
 
-  const htmlHilos = hilosMostrados.map(h => {
-    const btnEliminarHilo = esRespuestaPropia(h)
-      ? `<button type="button" class="enlace-boton" style="color:#a12626;font-size:0.78rem;margin-left:auto;" onclick="eliminarRespuesta('${r._id}', '${escaparHTML(h.id_respuesta)}')">
-          Eliminar
-         </button>`
-      : '';
+  porId('lista-resenas').innerHTML = d.resenas.length
+    ? d.resenas.map((r) => htmlResena(r, d.sesion)).join('')
+    : '<div class="caja"><p class="ayuda">Todavía no hay reseñas para este producto.</p></div>';
+}
 
-    return `
-      <div style="margin-top:0.65rem;padding:0.7rem 0.95rem;background:#f8f5f0;border-left:3px solid #8c2d38;border-radius:6px;">
-        <div style="display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;font-weight:700;color:#2b1d16;">
-          <span>↳ ${escaparHTML(h.username || 'Taller_Artesano')}</span>
-          <span style="font-weight:400;font-size:0.78rem;background:#e8dfd5;padding:2px 7px;border-radius:999px;">${escaparHTML(h.rol_usuario || 'Vendedor')}</span>
-          ${btnEliminarHilo}
-        </div>
-        <p style="margin:0.35rem 0 0;font-size:0.92rem;">${escaparHTML(h.comentario)}</p>
+function botonLike(accion, idResena, idRespuesta, likes, dioLike, permitido, sesion) {
+  // Con sesión iniciada, el propio comentario no se puede likear: se muestra solo el contador
+  if (sesion && !permitido) return `<span class="rs-like rs-like--fijo">♡ ${likes}</span>`;
+  const datos = `data-accion="${accion}" data-resena="${escaparHTML(idResena)}"`
+    + (idRespuesta ? ` data-resp="${escaparHTML(idRespuesta)}"` : '');
+  return `<button type="button" class="rs-like${dioLike ? ' rs-like--on' : ''}" ${datos}
+            aria-pressed="${dioLike}" aria-label="${dioLike ? 'Quitar like' : 'Dar like'}">${dioLike ? '♥' : '♡'} ${likes}</button>`;
+}
+
+function htmlFormRespuesta(idResena, idRespuesta) {
+  const r = estado.respondiendo;
+  if (!r || r.idResena !== idResena || (r.idRespuesta || null) !== (idRespuesta || null)) return '';
+  const para = r.username ? `Respondiendo a @${escaparHTML(r.username)}…` : 'Escribe una respuesta…';
+  return `
+    <div class="rs-form">
+      <label class="sr" for="rs-texto">${para}</label>
+      <textarea id="rs-texto" class="rs-input" maxlength="500" rows="2" placeholder="${para}">${escaparHTML(estado.borrador)}</textarea>
+      <div class="rs-form__botones">
+        <button type="button" class="boton" data-accion="enviar_respuesta">Responder</button>
+        <button type="button" class="boton boton--borde" data-accion="cancelar_respuesta">Cancelar</button>
       </div>
-    `;
-  }).join('');
+    </div>`;
+}
 
-  const botonEliminarResena = esResenaPropia(r)
-    ? `<button type="button" class="enlace-boton" style="color:#a12626;font-size:0.85rem;margin-left:auto;" onclick="eliminarResena('${r._id}')">
-        Eliminar
-       </button>`
-    : '';
+function htmlRespuesta(h, idResena, sesion) {
+  const esVendedor = h.rol_usuario === 'Vendedor';
+  const mencion = h.responde_a && h.responde_a.username
+    ? `<span class="rs-mencion">@${escaparHTML(h.responde_a.username)}</span> ` : '';
+  const idR = escaparHTML(h.id_respuesta);
+  const idRes = escaparHTML(idResena);
+  return `
+    <div class="rs-resp" id="resp-${idR}">
+      <div class="rs-resp__cabeza">
+        <strong>${escaparHTML(h.username)}</strong>
+        <span class="rs-rol${esVendedor ? ' rs-rol--vendedor' : ''}">${escaparHTML(h.rol_usuario)}</span>
+        <span class="rs-fecha">${escaparHTML(tiempoRelativo(h.fecha))}</span>
+      </div>
+      <p class="rs-texto">${mencion}${textoHTML(h.comentario)}</p>
+      <div class="rs-acciones">
+        ${botonLike('like_respuesta', idResena, h.id_respuesta, h.likes, h.dio_like, h.permisos.dar_like, sesion)}
+        <button type="button" class="rs-enlace" data-accion="abrir_respuesta"
+                data-resena="${idRes}" data-resp="${idR}" data-usuario="${escaparHTML(h.username)}">Responder</button>
+        ${h.permisos.eliminar
+          ? `<button type="button" class="rs-enlace rs-enlace--peligro" data-accion="eliminar_respuesta"
+                     data-resena="${idRes}" data-resp="${idR}">Eliminar</button>` : ''}
+      </div>
+      ${htmlFormRespuesta(idResena, h.id_respuesta)}
+    </div>`;
+}
+
+function htmlResena(r, sesion) {
+  const id = escaparHTML(r.id);
+  const abierta = estado.abiertas.has(r.id);
+  const n = r.total_respuestas;
+
+  const hilo = n > 0 ? `
+    <button type="button" class="rs-enlace rs-ver" data-accion="alternar_hilo" data-resena="${id}" aria-expanded="${abierta}">
+      ${abierta ? 'Ocultar respuestas' : `Ver ${n} ${n === 1 ? 'respuesta' : 'respuestas'}`}
+    </button>
+    ${abierta ? `<div class="rs-hilo">${r.respuestas.map((h) => htmlRespuesta(h, r.id, sesion)).join('')}</div>` : ''}` : '';
 
   return `
-    <article class="resena" style="margin-bottom:1.25rem;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-        <div>${dibujarEstrellas(r.puntuacion)}</div>
-        <span style="font-size:0.78rem;background:#eef6f0;color:#1b7a3d;padding:2px 8px;border-radius:999px;font-weight:600;">
-          ✓ ${escaparHTML(etiqueta)}
-        </span>
+    <article class="resena rs-resena" id="resena-${id}">
+      <div class="rs-cabeza">
+        ${dibujarEstrellas(r.puntuacion)}
+        ${r.etiqueta ? `<span class="rs-etiqueta">✓ ${escaparHTML(r.etiqueta)}</span>` : ''}
       </div>
-      ${r.titulo ? `<h3 style="margin-top:0.4rem;">${escaparHTML(r.titulo)}</h3>` : ''}
-      ${r.comentario ? `<p>${escaparHTML(r.comentario)}</p>` : ''}
-      <span class="resena__autor">Por <strong>${escaparHTML(autor)}</strong> · ${fecha}</span>
-
-      <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.85rem;align-items:center;">
-        <button type="button" class="boton boton--borde" style="padding:0.35rem 0.75rem;font-size:0.85rem;" onclick="darLikeResena('${r._id}')">
-          👍 Útil (${likes})
-        </button>
-        <button type="button" class="boton boton--borde" style="padding:0.35rem 0.75rem;font-size:0.85rem;" onclick="toggleFormRespuesta('${r._id}')">
-          💬 Responder
-        </button>
-        ${botonEliminarResena}
+      ${r.titulo ? `<h3>${escaparHTML(r.titulo)}</h3>` : ''}
+      ${r.comentario ? `<p>${textoHTML(r.comentario)}</p>` : ''}
+      <span class="resena__autor">Por <strong>${escaparHTML(r.username)}</strong> · ${escaparHTML(tiempoRelativo(r.fecha_publicacion) || 'Reciente')}</span>
+      <div class="rs-acciones">
+        ${botonLike('like_resena', r.id, null, r.likes, r.dio_like, r.permisos.dar_like, sesion)}
+        <button type="button" class="rs-enlace" data-accion="abrir_respuesta" data-resena="${id}">Responder</button>
+        ${r.permisos.eliminar
+          ? `<button type="button" class="rs-enlace rs-enlace--peligro" data-accion="eliminar_resena" data-resena="${id}">Eliminar</button>` : ''}
       </div>
-
-      <div id="form-resp-${r._id}" style="display:none;margin-top:0.75rem;padding:0.75rem;background:#faf8f5;border-radius:8px;border:1px solid #e5ddd3;">
-        <div style="display:flex;gap:0.5rem;margin-bottom:0.5rem;flex-wrap:wrap;">
-          <input type="text" id="resp-user-${r._id}" placeholder="Tu nombre o taller" value="Artesanias_Chaska" style="flex:1;min-width:140px;padding:0.4rem 0.6rem;border:1px solid #ccc;border-radius:6px;">
-          <select id="resp-rol-${r._id}" style="padding:0.4rem 0.6rem;border:1px solid #ccc;border-radius:6px;">
-            <option value="Vendedor">Vendedor</option>
-            <option value="Comprador">Comprador</option>
-          </select>
-        </div>
-        <div style="display:flex;gap:0.5rem;">
-          <input type="text" id="resp-texto-${r._id}" maxlength="400" placeholder="Escribe una respuesta al comentario..." style="flex:1;padding:0.45rem 0.65rem;border:1px solid #ccc;border-radius:6px;">
-          <button type="button" id="btn-resp-${r._id}" class="boton" style="padding:0.45rem 0.9rem;font-size:0.85rem;" onclick="enviarRespuesta('${r._id}')">Enviar</button>
-        </div>
-      </div>
-
-      ${botonExpandir}
-      ${htmlHilos}
-    </article>
-  `;
+      ${htmlFormRespuesta(r.id, null)}
+      ${hilo}
+    </article>`;
 }
 
-function alternarHilos(id) {
-  hilosExpandidos[id] = !hilosExpandidos[id];
-  const contenedorLista = document.getElementById('lista-resenas-mongo');
-  if (contenedorLista) {
-    contenedorLista.innerHTML = cacheResenas.map(r => renderizarTarjetaResena(r)).join('');
-  }
-}
-
-async function crearResenaMongo(evento) {
-  evento.preventDefault();
-  const btn = document.getElementById('btn-publicar-mongo');
-  btn.disabled = true;
-  btn.textContent = 'Guardando en MongoDB...';
-
-  const puntuacion = Number(document.querySelector('input[name="puntuacion"]:checked')?.value || 5);
-  const username = document.getElementById('mongo-username').value.trim() || 'Cliente_Chaska';
-  const etiqueta = document.getElementById('mongo-etiqueta').value;
-  const titulo = document.getElementById('titulo').value.trim();
-  const comentario = document.getElementById('comentario').value.trim();
-
-  const payload = {
-    id_producto: Number(PRODUCTO_ID),
-    id_comprador: Number(COMPRADOR_ID) > 0 ? Number(COMPRADOR_ID) : null,
-    perfil_comprador: { username, etiqueta },
-    titulo,
-    comentario,
-    puntuacion,
-    likes: 0,
-    hilos_respuesta: []
-  };
-
+/* ---------- Acciones ---------- */
+async function publicarResena(ev) {
+  ev.preventDefault();
+  const boton = porId('btn-publicar-resena');
+  boton.disabled = true;
+  boton.textContent = 'Publicando…';
   try {
-    const res = await fetch(API_RESENAS, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+    const elegida = document.querySelector('#form-resena input[name="puntuacion"]:checked');
+    await llamar({
+      accion: 'crear',
+      puntuacion: Number(elegida ? elegida.value : 0),
+      titulo: porId('titulo').value.trim(),
+      comentario: porId('comentario').value.trim()
     });
-    if (!res.ok) throw new Error('Error al guardar reseña');
-    const creada = await res.json();
-    if (creada.id_insertado) {
-      registrarEnLocal(STORAGE_MIS_RESENAS, creada.id_insertado);
-    }
-    document.getElementById('form-resena-mongo').reset();
-    await cargarResenasMongo();
+    porId('form-resena').reset();
+    await cargarResenas();
   } catch (err) {
-    alert('Error al publicar en MongoDB: ' + err.message);
+    mostrarMensaje(err.message);
   } finally {
-    btn.disabled = false;
-    btn.textContent = 'Publicar reseña';
+    boton.disabled = false;
+    boton.textContent = 'Publicar reseña';
   }
 }
 
-async function darLikeResena(id) {
-  const actual = cacheResenas.find(r => r._id === id);
-  if (!actual) return;
-  const nuevosLikes = (Number(actual.likes) || 0) + 1;
+async function manejarClic(ev) {
+  const boton = ev.target.closest('[data-accion]');
+  if (!boton) return;
+
+  const accion = boton.dataset.accion;
+  const idResena = boton.dataset.resena || '';
+  const idRespuesta = boton.dataset.resp || '';
+
   try {
-    await fetch(`${API_RESENAS}/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ likes: nuevosLikes })
-    });
-    await cargarResenasMongo();
-  } catch (err) {
-    alert('Error al actualizar likes: ' + err.message);
-  }
-}
+    switch (accion) {
+      case 'alternar_hilo':
+        if (estado.abiertas.has(idResena)) estado.abiertas.delete(idResena);
+        else estado.abiertas.add(idResena);
+        dibujar();
+        break;
 
-function toggleFormRespuesta(id) {
-  const box = document.getElementById(`form-resp-${id}`);
-  if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
-}
+      case 'abrir_respuesta':
+        if (!estado.datos.sesion) { window.location.href = 'login.php'; return; }
+        estado.respondiendo = { idResena, idRespuesta: idRespuesta || null, username: boton.dataset.usuario || null };
+        estado.borrador = '';
+        if (idRespuesta) estado.abiertas.add(idResena);
+        dibujar();
+        { const campo = porId('rs-texto'); if (campo) campo.focus(); }
+        break;
 
-async function enviarRespuesta(id) {
-  const actual = cacheResenas.find(r => r._id === id);
-  if (!actual) return;
+      case 'cancelar_respuesta':
+        estado.respondiendo = null;
+        estado.borrador = '';
+        dibujar();
+        break;
 
-  const inputTexto = document.getElementById(`resp-texto-${id}`);
-  const btnEnviar = document.getElementById(`btn-resp-${id}`);
-  const texto = inputTexto.value.trim();
-  if (!texto) return;
+      case 'enviar_respuesta': {
+        const destino = estado.respondiendo;
+        const campo = porId('rs-texto');
+        const texto = campo ? campo.value.trim() : '';
+        if (!destino) return;
+        if (!texto) { mostrarMensaje('Escribe una respuesta.'); return; }
+        boton.disabled = true;
+        try {
+          await llamar({
+            accion: 'responder',
+            id_resena: destino.idResena,
+            responde_a: destino.idRespuesta || '',
+            comentario: texto
+          });
+        } finally {
+          boton.disabled = false;
+        }
+        estado.abiertas.add(destino.idResena);
+        estado.respondiendo = null;
+        estado.borrador = '';
+        await cargarResenas();
+        break;
+      }
 
-  btnEnviar.disabled = true;
-  btnEnviar.textContent = 'Enviando...';
+      case 'like_resena':
+      case 'like_respuesta':
+        await llamar({ accion, id_resena: idResena, id_respuesta: idRespuesta });
+        await cargarResenas();
+        break;
 
-  const username = document.getElementById(`resp-user-${id}`).value.trim() || 'Artesanias_Chaska';
-  const rol_usuario = document.getElementById(`resp-rol-${id}`).value;
-  const hilosActuales = Array.isArray(actual.hilos_respuesta) ? actual.hilos_respuesta : [];
-  const idRespuesta = 'resp_' + Date.now();
+      case 'eliminar_resena':
+        if (!confirm('¿Eliminar tu reseña? Se borrarán también sus respuestas.')) return;
+        await llamar({ accion, id_resena: idResena });
+        await cargarResenas();
+        break;
 
-  const nuevoHilo = [
-    ...hilosActuales,
-    {
-      id_respuesta: idRespuesta,
-      id_comprador: Number(COMPRADOR_ID) > 0 ? Number(COMPRADOR_ID) : null,
-      username,
-      rol_usuario,
-      comentario: texto,
-      likes: 0
+      case 'eliminar_respuesta':
+        if (!confirm('¿Eliminar esta respuesta?')) return;
+        await llamar({ accion, id_resena: idResena, id_respuesta: idRespuesta });
+        await cargarResenas();
+        break;
     }
-  ];
-
-  try {
-    await fetch(`${API_RESENAS}/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hilos_respuesta: nuevoHilo })
-    });
-    registrarEnLocal(STORAGE_MIS_RESPUESTAS, idRespuesta);
-    hilosExpandidos[id] = true;
-    await cargarResenasMongo();
   } catch (err) {
-    alert('Error al responder: ' + err.message);
-    btnEnviar.disabled = false;
-    btnEnviar.textContent = 'Enviar';
-  }
-}
-
-async function eliminarResena(id) {
-  const actual = cacheResenas.find(r => r._id === id);
-  if (!actual || !esResenaPropia(actual)) return;
-  if (!confirm('¿Eliminar tu reseña de MongoDB?')) return;
-
-  try {
-    await fetch(`${API_RESENAS}/${id}`, { method: 'DELETE' });
-    await cargarResenasMongo();
-  } catch (err) {
-    alert('Error al eliminar: ' + err.message);
-  }
-}
-
-async function eliminarRespuesta(idResena, idRespuesta) {
-  const actual = cacheResenas.find(r => r._id === idResena);
-  if (!actual) return;
-
-  const hilosActuales = Array.isArray(actual.hilos_respuesta) ? actual.hilos_respuesta : [];
-  const objetivo = hilosActuales.find(h => h.id_respuesta === idRespuesta);
-  if (!objetivo || !esRespuestaPropia(objetivo)) return;
-  if (!confirm('¿Eliminar tu respuesta?')) return;
-
-  const hilosActualizados = hilosActuales.filter(h => h.id_respuesta !== idRespuesta);
-
-  try {
-    await fetch(`${API_RESENAS}/${idResena}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hilos_respuesta: hilosActualizados })
-    });
-    await cargarResenasMongo();
-  } catch (err) {
-    alert('Error al eliminar respuesta: ' + err.message);
+    mostrarMensaje(err.message);
   }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const form = document.getElementById('form-resena-mongo');
-  if (form) form.addEventListener('submit', crearResenaMongo);
-  cargarResenasMongo();
+  const form = porId('form-resena');
+  if (form) form.addEventListener('submit', publicarResena);
+
+  const lista = porId('lista-resenas');
+  if (lista) {
+    lista.addEventListener('click', manejarClic);
+    // Guarda lo escrito para no perderlo cuando la lista se vuelve a dibujar (por ejemplo, tras un like)
+    lista.addEventListener('input', (ev) => {
+      if (ev.target.id === 'rs-texto') estado.borrador = ev.target.value;
+    });
+  }
+  cargarResenas();
 });
