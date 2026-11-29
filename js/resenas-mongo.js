@@ -159,6 +159,37 @@ function htmlRespuesta(h, idResena, sesion) {
     </div>`;
 }
 
+/* Ordena el hilo para que cada respuesta quede justo debajo del comentario al que responde.
+   Las respuestas directas a la reseña van en orden cronológico; después de cada comentario
+   vienen las respuestas que recibió (también en orden cronológico). */
+function ordenarHilo(respuestas) {
+  const ids = new Set(respuestas.map((h) => h.id_respuesta));
+  const hijos = new Map();   // id del comentario -> respuestas que recibió
+  const raiz = [];           // respuestas directas a la reseña
+
+  respuestas.forEach((h) => {
+    const padre = h.responde_a && h.responde_a.id_respuesta;
+    if (padre && padre !== h.id_respuesta && ids.has(padre)) {
+      if (!hijos.has(padre)) hijos.set(padre, []);
+      hijos.get(padre).push(h);
+    } else {
+      raiz.push(h);
+    }
+  });
+
+  const salida = [];
+  const vistos = new Set();
+  const agregar = (h) => {
+    if (vistos.has(h.id_respuesta)) return;
+    vistos.add(h.id_respuesta);
+    salida.push(h);
+    (hijos.get(h.id_respuesta) || []).forEach(agregar);
+  };
+  raiz.forEach(agregar);
+  respuestas.forEach(agregar);   // por seguridad: nada se queda fuera
+  return salida;
+}
+
 function htmlResena(r, sesion) {
   const id = escaparHTML(r.id);
   const abierta = estado.abiertas.has(r.id);
@@ -168,7 +199,7 @@ function htmlResena(r, sesion) {
     <button type="button" class="rs-enlace rs-ver" data-accion="alternar_hilo" data-resena="${id}" aria-expanded="${abierta}">
       ${abierta ? 'Ocultar respuestas' : `Ver ${n} ${n === 1 ? 'respuesta' : 'respuestas'}`}
     </button>
-    ${abierta ? `<div class="rs-hilo">${r.respuestas.map((h) => htmlRespuesta(h, r.id, sesion)).join('')}</div>` : ''}` : '';
+    ${abierta ? `<div class="rs-hilo">${ordenarHilo(r.respuestas).map((h) => htmlRespuesta(h, r.id, sesion)).join('')}</div>` : ''}` : '';
 
   return `
     <article class="resena rs-resena" id="resena-${id}">
