@@ -462,8 +462,7 @@ form.es-vendedor .solo-vendedor { display: block; }
 
 
 /* =====================================================================
-   PARTE 1: estilos base de las reseñas (los usan las dos versiones del hilo)
-   Pegar al final de estilos.css, ANTES del bloque de estilos_resenas_reddit.css
+   PARTE 1: estilos base de las reseñas
    ===================================================================== */
 [hidden] { display: none !important; }
 
@@ -491,15 +490,51 @@ form.es-vendedor .solo-vendedor { display: block; }
 .rs-form__botones .boton { padding: .45rem .9rem; font-size: .9rem; }
 
 /* =====================================================================
-   PARTE 2: SOLO para la versión TikTok (js con "Ver N respuestas" y menciones).
-   Con la versión Reddit NO hace falta pegarla.
+   PARTE 2: hilos como burbujas de conversación
    ===================================================================== */
-.rs-ver { display: block; margin-top: .7rem; color: var(--anil, #26306B); }
-.rs-hilo { margin-top: .6rem; padding-left: 1rem; border-left: 2px solid var(--linea, #DCDBD3); display: grid; gap: 1rem; }
-.rs-resp__cabeza { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .95rem; }
-.rs-mencion { color: var(--anil, #26306B); font-weight: 700; }
+.rs-ver {
+  display: inline-flex; align-items: center; gap: .4rem;
+  margin-top: .8rem; padding: .3rem .8rem;
+  border: 1px solid var(--linea); border-radius: 999px; background: var(--blanco);
+  color: var(--anil); font-size: .88rem;
+}
+.rs-ver:hover { border-color: var(--anil); background: var(--fondo); color: var(--anil); }
+
+.rs-hilo {
+  margin: .8rem 0 0 1rem; padding: 0; border: 0;
+  display: grid; gap: .65rem;
+}
+
+/* Burbuja de respuesta */
+.rs-resp {
+  position: relative; margin: 0; padding: .7rem .95rem .6rem;
+  background: #F1F0EB; border: 1px solid var(--linea);
+  border-radius: 16px 16px 16px 4px;
+  max-width: 92%;
+}
+.rs-resp__cabeza { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; font-size: .92rem; }
+.rs-resp .rs-texto { margin: .2rem 0 0; }
+.rs-resp .rs-acciones { margin-top: .35rem; gap: .9rem; }
+
+/* Respuesta del taller: resaltada y alineada a la derecha */
+.rs-resp:has(.rs-rol--vendedor) {
+  margin-left: auto;
+  background: #FFF7E3; border-color: #F0D9A8; border-left: 4px solid var(--qolle);
+  border-radius: 16px 16px 4px 16px;
+}
+
+.rs-mencion { color: var(--cochinilla); font-weight: 700; }
 button.rs-mencion { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; }
 button.rs-mencion:hover { text-decoration: underline; }
-.rs-resp { padding: .4rem .6rem; margin: -.4rem -.6rem; border-radius: 6px; }
+
+/* Al saltar a una respuesta, se ilumina el borde */
 .rs-resaltado { animation: rs-resaltar 1.8s ease-out; }
-@keyframes rs-resaltar { 0%, 45% { background: #FBF0D6; } 100% { background: transparent; } }
+@keyframes rs-resaltar {
+  0%, 45% { box-shadow: 0 0 0 3px var(--qolle); }
+  100%    { box-shadow: 0 0 0 3px transparent; }
+}
+
+@media (max-width: 560px) {
+  .rs-hilo { margin-left: .4rem; }
+  .rs-resp { max-width: 100%; }
+}
