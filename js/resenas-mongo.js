@@ -133,10 +133,24 @@ function htmlFormRespuesta(idResena, idRespuesta) {
     </div>`;
 }
 
-function htmlRespuesta(h, idResena, sesion) {
+function htmlRespuesta(h, idResena, sesion, indice) {
   const esVendedor = h.rol_usuario === 'Vendedor';
-  const mencion = h.responde_a && h.responde_a.username
-    ? `<span class="rs-mencion">@${escaparHTML(h.responde_a.username)}</span> ` : '';
+
+  // @usuario: si el comentario respondido sigue existiendo, la mención lleva hasta él
+  let mencion = '';
+  if (h.responde_a && h.responde_a.username) {
+    const nombre = '@' + escaparHTML(h.responde_a.username);
+    const original = indice.get(h.responde_a.id_respuesta);
+    if (original) {
+      const texto = String(original.comentario || '');
+      const vista = texto.length > 80 ? texto.slice(0, 80) + '…' : texto;
+      mencion = `<button type="button" class="rs-mencion" data-accion="ir_a_respuesta"
+                   data-destino="resp-${escaparHTML(original.id_respuesta)}"
+                   title="${escaparHTML('Respondiendo a: ' + vista)}">${nombre}</button> `;
+    } else {
+      mencion = `<span class="rs-mencion">${nombre}</span> `;
+    }
+  }
   const idR = escaparHTML(h.id_respuesta);
   const idRes = escaparHTML(idResena);
   return `
@@ -194,12 +208,13 @@ function htmlResena(r, sesion) {
   const id = escaparHTML(r.id);
   const abierta = estado.abiertas.has(r.id);
   const n = r.total_respuestas;
+  const indice = new Map(r.respuestas.map((x) => [x.id_respuesta, x]));
 
   const hilo = n > 0 ? `
     <button type="button" class="rs-enlace rs-ver" data-accion="alternar_hilo" data-resena="${id}" aria-expanded="${abierta}">
       ${abierta ? 'Ocultar respuestas' : `Ver ${n} ${n === 1 ? 'respuesta' : 'respuestas'}`}
     </button>
-    ${abierta ? `<div class="rs-hilo">${ordenarHilo(r.respuestas).map((h) => htmlRespuesta(h, r.id, sesion)).join('')}</div>` : ''}` : '';
+    ${abierta ? `<div class="rs-hilo">${ordenarHilo(r.respuestas).map((h) => htmlRespuesta(h, r.id, sesion, indice)).join('')}</div>` : ''}` : '';
 
   return `
     <article class="resena rs-resena" id="resena-${id}">
@@ -260,6 +275,17 @@ async function manejarClic(ev) {
         else estado.abiertas.add(idResena);
         dibujar();
         break;
+
+      case 'ir_a_respuesta': {
+        const destino = document.getElementById(boton.dataset.destino);
+        if (destino) {
+          destino.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          destino.classList.remove('rs-resaltado');
+          void destino.offsetWidth;   // reinicia la animación si se hace clic varias veces
+          destino.classList.add('rs-resaltado');
+        }
+        break;
+      }
 
       case 'abrir_respuesta':
         if (!estado.datos.sesion) { window.location.href = 'login.php'; return; }

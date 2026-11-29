@@ -491,3 +491,9 @@ form.es-vendedor .solo-vendedor { display: block; }
 .rs-input { min-height: 64px; }
 .rs-form__botones { display: flex; gap: .5rem; margin-top: .5rem; }
 .rs-form__botones .boton { padding: .45rem .9rem; font-size: .9rem; }
+
+button.rs-mencion { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; }
+button.rs-mencion:hover { text-decoration: underline; }
+.rs-resp { padding: .4rem .6rem; margin: -.4rem -.6rem; border-radius: 6px; }
+.rs-resaltado { animation: rs-resaltar 1.8s ease-out; }
+@keyframes rs-resaltar { 0%, 45% { background: #FBF0D6; } 100% { background: transparent; } }
