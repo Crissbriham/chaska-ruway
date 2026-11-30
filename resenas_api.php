@@ -83,6 +83,22 @@ function estadoVisible($r) {
     return ($r['estado_moderacion'] ?? 'Aprobado') === 'Aprobado';
 }
 
+/* Ids de una respuesta y de todas las que cuelgan de ella (a cualquier nivel).
+   Van de las más profundas a la propia respuesta, para borrar siempre de abajo hacia arriba. */
+function idsConDescendientes($resena, $id_respuesta) {
+    $hilos = is_array($resena['hilos_respuesta'] ?? null) ? $resena['hilos_respuesta'] : [];
+    $ids = [$id_respuesta];
+    for ($i = 0; $i < count($ids); $i++) {
+        foreach ($hilos as $h) {
+            if (!is_array($h) || !is_array($h['responde_a'] ?? null)) continue;
+            $hijo = (string)($h['id_respuesta'] ?? '');
+            $padre = (string)($h['responde_a']['id_respuesta'] ?? '');
+            if ($hijo !== '' && $padre === $ids[$i] && !in_array($hijo, $ids, true)) $ids[] = $hijo;
+        }
+    }
+    return array_reverse($ids);
+}
+
 /* ---------- Formato de salida para el navegador (sin datos internos) ---------- */
 function prepararRespuesta($h, $ident, $dueno) {
     $autor = (string)($h['id_usuario'] ?? '');
@@ -234,14 +250,14 @@ if ($id_respuesta !== '' && !preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id_respuesta
 
 $mia = $ident['tipo'] === 'comprador' && (int)($resena['id_comprador'] ?? 0) === $ident['id'];
 
-/* ---------- Responder (a la reseña o a otra respuesta, como en TikTok) ---------- */
+/* ---------- Responder (a la reseña o a otra respuesta) ---------- */
 if ($accion === 'responder') {
     $coment = limpiar($in['comentario'] ?? '');
     if ($coment === '') fallo('Escribe una respuesta.');
     if (largo($coment) > MAX_COMENTARIO_RESPUESTA) fallo('La respuesta es demasiado larga (máximo ' . MAX_COMENTARIO_RESPUESTA . ' caracteres).');
     if ($ident['tipo'] === 'vendedor' && !$dueno) fallo('Solo el taller dueño de este producto puede responder como vendedor.', 403);
 
-    // Si responde a otra respuesta: el hilo sigue siendo de un solo nivel, se guarda a quién se menciona
+    // Si responde a otra respuesta, se guarda a cuál (de ahí sale el árbol del hilo)
     $responde_a = null;
     $objetivo = limpiar($in['responde_a'] ?? '');
     if ($objetivo !== '') {
@@ -281,7 +297,13 @@ if ($accion === 'eliminar_respuesta') {
     if (!$resp) fallo('La respuesta no existe.', 404);
     $autor = (string)($resp['id_usuario'] ?? '') === $ident['clave'];
     if (!$autor && !$dueno) fallo('No tienes permiso para eliminar esta respuesta.', 403);
-    terminar(eliminarRespuesta($id_resena, $id_respuesta));
+
+    // Se elimina el comentario junto con todas sus respuestas anidadas
+    foreach (idsConDescendientes($resena, $id_respuesta) as $id) {
+        $r = eliminarRespuesta($id_resena, $id);
+        if (!$r['ok'] && $r['codigo'] !== 404) terminar($r);
+    }
+    salida(['ok' => true]);
 }
 
 fallo('Acción no reconocida.');

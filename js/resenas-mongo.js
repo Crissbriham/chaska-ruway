@@ -5,7 +5,8 @@
    Cada respuesta guarda en responde_a el id del comentario al que contesta
    (null si contesta a la reseña). Con eso el árbol se construye aquí.
    Solo se muestran las respuestas directas; cada comentario con respuestas
-   tiene su propio botón "Ver N respuestas". */
+   tiene su propio botón "Ver N respuestas". Al eliminar un comentario, PHP elimina
+   también todas sus respuestas anidadas. */
 const API_RESENAS = 'resenas_api.php';
 const NIVEL_MAXIMO_SANGRIA = 6;   // desde este nivel los comentarios dejan de correrse a la derecha
 
@@ -111,7 +112,7 @@ function dibujar() {
   aviso.innerHTML = d.puede_resenar ? '' : (motivos[d.motivo_no_resenar] || '');
 
   porId('lista-resenas').innerHTML = d.resenas.length
-    ? d.resenas.map((r) => htmlResena(r, d.sesion)).join('')
+    ? d.resenas.map((r) => htmlResena(r)).join('')
     : '<div class="caja"><p class="ayuda">Todavía no hay reseñas para este producto.</p></div>';
 }
 
@@ -140,8 +141,7 @@ function htmlFormRespuesta(idResena, idRespuesta) {
 
 /* ---------- Árbol de comentarios ----------
    Cada nodo: { h: respuesta, hijos: [nodos] }.
-   Si un comentario fue eliminado pero tenía respuestas, estas se agrupan bajo un nodo
-   "fantasma" ({ h: null, id }) que se dibuja como [comentario eliminado]. */
+   Una respuesta cuyo comentario padre ya no existe (eliminaciones antiguas) no se muestra. */
 function idPadre(h) {
   const r = h.responde_a;
   if (!r) return null;
@@ -156,8 +156,6 @@ function construirArbol(respuestas) {
   ordenadas.forEach((h) => nodos.set(h.id_respuesta, { h, hijos: [] }));
 
   const raiz = [];
-  const fantasmas = new Map();
-
   ordenadas.forEach((h) => {
     const nodo = nodos.get(h.id_respuesta);
     const padre = idPadre(h);
@@ -166,14 +164,8 @@ function construirArbol(respuestas) {
       raiz.push(nodo);                        // responde directamente a la reseña
     } else if (nodos.has(padre)) {
       nodos.get(padre).hijos.push(nodo);      // responde a otro comentario
-    } else {
-      if (!fantasmas.has(padre)) {            // el comentario al que respondía ya no existe
-        const fantasma = { h: null, id: padre, hijos: [] };
-        fantasmas.set(padre, fantasma);
-        raiz.push(fantasma);
-      }
-      fantasmas.get(padre).hijos.push(nodo);
     }
+    // si el comentario al que respondía ya no existe, esta respuesta no se muestra
   });
   return raiz;
 }
@@ -187,36 +179,12 @@ function botonVerRespuestas(clave, cantidad, abierto) {
 }
 
 function htmlNodo(nodo, idResena, nivel) {
+  const h = nodo.h;
   const idRes = escaparHTML(idResena);
-  const clave = nodo.h ? 'n-' + nodo.h.id_respuesta : 'x-' + nodo.id;
+  const idR = escaparHTML(h.id_respuesta);
+  const clave = 'n-' + h.id_respuesta;
   const abierto = estado.abiertos.has(clave);
-
-  let cabeza;
-  let cuerpo = '';
-  let idAttr = '';
-  if (nodo.h) {
-    const h = nodo.h;
-    const esVendedor = h.rol_usuario === 'Vendedor';
-    const idR = escaparHTML(h.id_respuesta);
-    idAttr = ` id="resp-${idR}"`;
-    cabeza = `
-      <strong>${escaparHTML(h.username)}</strong>
-      <span class="rs-rol${esVendedor ? ' rs-rol--vendedor' : ''}">${escaparHTML(h.rol_usuario)}</span>
-      <span class="rs-fecha">${escaparHTML(tiempoRelativo(h.fecha))}</span>`;
-    cuerpo = `
-      <p class="rs-texto">${textoHTML(h.comentario)}</p>
-      <div class="rs-acciones">
-        ${botonVoto('like_respuesta', idResena, h.id_respuesta, h.likes, h.dio_like)}
-        <button type="button" class="rs-enlace" data-accion="abrir_respuesta"
-                data-resena="${idRes}" data-resp="${idR}" data-usuario="${escaparHTML(h.username)}">Responder</button>
-        ${h.permisos.eliminar
-          ? `<button type="button" class="rs-enlace rs-enlace--peligro" data-accion="eliminar_respuesta"
-                     data-resena="${idRes}" data-resp="${idR}">Eliminar</button>` : ''}
-      </div>
-      ${htmlFormRespuesta(idResena, h.id_respuesta)}`;
-  } else {
-    cabeza = `<em class="rd-eliminado">[comentario eliminado]</em>`;
-  }
+  const esVendedor = h.rol_usuario === 'Vendedor';
 
   // Sus respuestas directas: ocultas hasta que se pulse "Ver N respuestas"
   let hijos = '';
@@ -229,9 +197,25 @@ function htmlNodo(nodo, idResena, nivel) {
   }
 
   return `
-    <div class="rd-nodo"${idAttr}>
-      <div class="rd-cabeza">${cabeza}</div>
-      <div class="rd-cuerpo">${cuerpo}${hijos}</div>
+    <div class="rd-nodo" id="resp-${idR}">
+      <div class="rd-cabeza">
+        <strong>${escaparHTML(h.username)}</strong>
+        <span class="rs-rol${esVendedor ? ' rs-rol--vendedor' : ''}">${escaparHTML(h.rol_usuario)}</span>
+        <span class="rs-fecha">${escaparHTML(tiempoRelativo(h.fecha))}</span>
+      </div>
+      <div class="rd-cuerpo">
+        <p class="rs-texto">${textoHTML(h.comentario)}</p>
+        <div class="rs-acciones">
+          ${botonVoto('like_respuesta', idResena, h.id_respuesta, h.likes, h.dio_like)}
+          <button type="button" class="rs-enlace" data-accion="abrir_respuesta"
+                  data-resena="${idRes}" data-resp="${idR}" data-usuario="${escaparHTML(h.username)}">Responder</button>
+          ${h.permisos.eliminar
+            ? `<button type="button" class="rs-enlace rs-enlace--peligro" data-accion="eliminar_respuesta"
+                       data-resena="${idRes}" data-resp="${idR}">Eliminar</button>` : ''}
+        </div>
+        ${htmlFormRespuesta(idResena, h.id_respuesta)}
+        ${hijos}
+      </div>
     </div>`;
 }
 
@@ -240,9 +224,9 @@ function htmlResena(r) {
   const clave = 'r-' + r.id;
   const abierto = estado.abiertos.has(clave);
 
+  const arbol = construirArbol(r.respuestas);
   let hilo = '';
-  if (r.total_respuestas > 0) {
-    const arbol = construirArbol(r.respuestas);
+  if (arbol.length > 0) {
     // Las respuestas directas usan la misma clase que las anidadas: corridas a la derecha con línea guía
     hilo = botonVerRespuestas(clave, arbol.length, abierto)
       + (abierto
@@ -380,7 +364,7 @@ async function manejarClic(ev) {
         break;
 
       case 'eliminar_respuesta':
-        if (!confirm('¿Eliminar este comentario? Sus respuestas se conservarán.')) return;
+        if (!confirm('¿Eliminar este comentario? También se eliminarán todas sus respuestas.')) return;
         await llamar({ accion, id_resena: idResena, id_respuesta: idRespuesta });
         await cargarResenas();
         break;
