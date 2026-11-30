@@ -1,15 +1,17 @@
-/* Reseñas del producto, con hilos anidados.
+/* Reseñas del producto, con hilos anidados que se abren por niveles.
    El navegador solo habla con resenas_api.php (PHP valida la sesión y los permisos).
    Necesita en producto.php:  const PRODUCTO_ID = <id del producto>;
 
    Cada respuesta guarda en responde_a el id del comentario al que contesta
-   (null si contesta a la reseña). Con eso el árbol se construye aquí. */
+   (null si contesta a la reseña). Con eso el árbol se construye aquí.
+   Solo se muestran las respuestas directas; cada comentario con respuestas
+   tiene su propio botón "Ver N respuestas". */
 const API_RESENAS = 'resenas_api.php';
 const NIVEL_MAXIMO_SANGRIA = 6;   // desde este nivel los comentarios dejan de correrse a la derecha
 
 const estado = {
   datos: null,
-  abiertos: new Set(),  // reseñas con el hilo desplegado
+  abiertos: new Set(),  // claves desplegadas: 'r-<idResena>' para reseñas, 'n-<idRespuesta>' para comentarios
   respondiendo: null,   // { idResena, idRespuesta, username } o null
   borrador: ''
 };
@@ -177,8 +179,18 @@ function construirArbol(respuestas) {
   return raiz;
 }
 
+/* Botón "Ver N respuestas" / "Ocultar respuestas" (N = respuestas directas) */
+function botonVerRespuestas(clave, cantidad, abierto) {
+  return `<button type="button" class="rs-enlace rs-ver" data-accion="alternar_hilo" data-clave="${escaparHTML(clave)}"
+            aria-expanded="${abierto}">
+      ${abierto ? 'Ocultar respuestas' : `Ver ${cantidad} ${cantidad === 1 ? 'respuesta' : 'respuestas'}`}
+    </button>`;
+}
+
 function htmlNodo(nodo, idResena, sesion, nivel) {
   const idRes = escaparHTML(idResena);
+  const clave = nodo.h ? 'n-' + nodo.h.id_respuesta : 'x-' + nodo.id;
+  const abierto = estado.abiertos.has(clave);
 
   let cabeza;
   let cuerpo = '';
@@ -207,9 +219,15 @@ function htmlNodo(nodo, idResena, sesion, nivel) {
     cabeza = `<em class="rd-eliminado">[comentario eliminado]</em>`;
   }
 
-  const plano = nivel >= NIVEL_MAXIMO_SANGRIA ? ' rd-hijos--plano' : '';
-  const hijos = nodo.hijos.length
-    ? `<div class="rd-hijos${plano}">${nodo.hijos.map((x) => htmlNodo(x, idResena, sesion, nivel + 1)).join('')}</div>` : '';
+  // Sus respuestas directas: ocultas hasta que se pulse "Ver N respuestas"
+  let hijos = '';
+  if (nodo.hijos.length) {
+    const plano = nivel >= NIVEL_MAXIMO_SANGRIA ? ' rd-hijos--plano' : '';
+    hijos = botonVerRespuestas(clave, nodo.hijos.length, abierto)
+      + (abierto
+        ? `<div class="rd-hijos${plano}">${nodo.hijos.map((x) => htmlNodo(x, idResena, sesion, nivel + 1)).join('')}</div>`
+        : '');
+  }
 
   return `
     <div class="rd-nodo"${idAttr}>
@@ -220,19 +238,16 @@ function htmlNodo(nodo, idResena, sesion, nivel) {
 
 function htmlResena(r, sesion) {
   const id = escaparHTML(r.id);
-  const n = r.total_respuestas;
-  const abierto = estado.abiertos.has(r.id);
+  const clave = 'r-' + r.id;
+  const abierto = estado.abiertos.has(clave);
 
   let hilo = '';
-  if (n > 0) {
-    hilo = `
-      <button type="button" class="rs-enlace rs-ver" data-accion="alternar_hilo" data-resena="${id}"
-              aria-expanded="${abierto}">
-        ${abierto ? 'Ocultar respuestas' : `Ver ${n} ${n === 1 ? 'respuesta' : 'respuestas'}`}
-      </button>
-      ${abierto
-        ? `<div class="rd-hilo">${construirArbol(r.respuestas).map((nodo) => htmlNodo(nodo, r.id, sesion, 0)).join('')}</div>`
-        : ''}`;
+  if (r.total_respuestas > 0) {
+    const arbol = construirArbol(r.respuestas);
+    hilo = botonVerRespuestas(clave, arbol.length, abierto)
+      + (abierto
+        ? `<div class="rd-hilo">${arbol.map((nodo) => htmlNodo(nodo, r.id, sesion, 0)).join('')}</div>`
+        : '');
   }
 
   return `
@@ -253,6 +268,23 @@ function htmlResena(r, sesion) {
       ${htmlFormRespuesta(r.id, null)}
       ${hilo}
     </article>`;
+}
+
+/* Abre solo el camino hasta un comentario: la reseña, el comentario y todos sus ancestros.
+   Así, al responder, ves tu respuesta debajo del comentario que contestaste sin desplegar lo demás. */
+function abrirCamino(idResena, idRespuesta) {
+  estado.abiertos.add('r-' + idResena);
+  if (!idRespuesta) return;
+  const resena = estado.datos.resenas.find((r) => String(r.id) === String(idResena));
+  if (!resena) return;
+  const porIdResp = new Map(resena.respuestas.map((h) => [h.id_respuesta, h]));
+  let actual = idRespuesta;
+  let guardia = 0;
+  while (actual && guardia++ < 100) {
+    estado.abiertos.add('n-' + actual);
+    const h = porIdResp.get(actual);
+    actual = h ? idPadre(h) : null;
+  }
 }
 
 /* ---------- Acciones ---------- */
@@ -289,11 +321,13 @@ async function manejarClic(ev) {
 
   try {
     switch (accion) {
-      case 'alternar_hilo':
-        if (estado.abiertos.has(idResena)) estado.abiertos.delete(idResena);
-        else estado.abiertos.add(idResena);
+      case 'alternar_hilo': {
+        const clave = boton.dataset.clave;
+        if (estado.abiertos.has(clave)) estado.abiertos.delete(clave);
+        else estado.abiertos.add(clave);
         dibujar();
         break;
+      }
 
       case 'abrir_respuesta':
         if (!estado.datos.sesion) { window.location.href = 'login.php'; return; }
@@ -326,7 +360,7 @@ async function manejarClic(ev) {
         } finally {
           boton.disabled = false;
         }
-        estado.abiertos.add(destino.idResena);   // deja el hilo abierto para ver tu respuesta
+        abrirCamino(destino.idResena, destino.idRespuesta);   // solo el camino hasta tu respuesta
         estado.respondiendo = null;
         estado.borrador = '';
         await cargarResenas();

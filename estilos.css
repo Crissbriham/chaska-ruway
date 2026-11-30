@@ -490,9 +490,10 @@ form.es-vendedor .solo-vendedor { display: block; }
 .rs-form__botones .boton { padding: .45rem .9rem; font-size: .9rem; }
 
 /* =====================================================================
-   PARTE 2: hilos anidados con sangría, sin botones +/−
+   PARTE 2: hilos anidados que se abren por niveles
    ===================================================================== */
 .rs-ver { display: block; margin-top: .7rem; color: var(--anil, #26306B); }
+.rd-nodo .rs-ver { margin-top: .45rem; font-size: .88rem; }
 
 .rd-hilo { margin-top: .5rem; }
 .rd-nodo { margin-top: .9rem; }
