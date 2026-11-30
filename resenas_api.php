@@ -261,14 +261,12 @@ if ($accion === 'responder') {
 
 /* ---------- Likes (uno por persona; repetir lo quita) ---------- */
 if ($accion === 'like_resena') {
-    if ($mia) fallo('No puedes dar like a tu propia reseña.', 403);
     terminar(likeResena($id_resena, $ident['clave']));
 }
 
 if ($accion === 'like_respuesta') {
     $resp = $id_respuesta !== '' ? buscarRespuesta($resena, $id_respuesta) : null;
     if (!$resp) fallo('La respuesta no existe.', 404);
-    if ((string)($resp['id_usuario'] ?? '') === $ident['clave']) fallo('No puedes dar like a tu propia respuesta.', 403);
     terminar(likeRespuesta($id_resena, $id_respuesta, $ident['clave']));
 }
 
