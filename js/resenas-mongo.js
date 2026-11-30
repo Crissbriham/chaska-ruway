@@ -115,9 +115,8 @@ function dibujar() {
     : '<div class="caja"><p class="ayuda">Todavía no hay reseñas para este producto.</p></div>';
 }
 
-/* Corazón: ♡ sin voto, ♥ con voto. En tu propio comentario solo se muestra el contador. */
-function botonVoto(accion, idResena, idRespuesta, likes, dioLike, permitido, sesion) {
-  if (sesion && !permitido) return `<span class="rs-like rs-like--fijo" title="Tu propio comentario">♡ ${likes}</span>`;
+/* Corazón: ♡ sin voto, ♥ con voto (también se puede dar a los comentarios propios) */
+function botonVoto(accion, idResena, idRespuesta, likes, dioLike) {
   const datos = `data-accion="${accion}" data-resena="${escaparHTML(idResena)}"`
     + (idRespuesta ? ` data-resp="${escaparHTML(idRespuesta)}"` : '');
   return `<button type="button" class="rs-like${dioLike ? ' rs-like--on' : ''}" ${datos}
@@ -187,7 +186,7 @@ function botonVerRespuestas(clave, cantidad, abierto) {
     </button>`;
 }
 
-function htmlNodo(nodo, idResena, sesion, nivel) {
+function htmlNodo(nodo, idResena, nivel) {
   const idRes = escaparHTML(idResena);
   const clave = nodo.h ? 'n-' + nodo.h.id_respuesta : 'x-' + nodo.id;
   const abierto = estado.abiertos.has(clave);
@@ -207,7 +206,7 @@ function htmlNodo(nodo, idResena, sesion, nivel) {
     cuerpo = `
       <p class="rs-texto">${textoHTML(h.comentario)}</p>
       <div class="rs-acciones">
-        ${botonVoto('like_respuesta', idResena, h.id_respuesta, h.likes, h.dio_like, h.permisos.dar_like, sesion)}
+        ${botonVoto('like_respuesta', idResena, h.id_respuesta, h.likes, h.dio_like)}
         <button type="button" class="rs-enlace" data-accion="abrir_respuesta"
                 data-resena="${idRes}" data-resp="${idR}" data-usuario="${escaparHTML(h.username)}">Responder</button>
         ${h.permisos.eliminar
@@ -225,7 +224,7 @@ function htmlNodo(nodo, idResena, sesion, nivel) {
     const plano = nivel >= NIVEL_MAXIMO_SANGRIA ? ' rd-hijos--plano' : '';
     hijos = botonVerRespuestas(clave, nodo.hijos.length, abierto)
       + (abierto
-        ? `<div class="rd-hijos${plano}">${nodo.hijos.map((x) => htmlNodo(x, idResena, sesion, nivel + 1)).join('')}</div>`
+        ? `<div class="rd-hijos${plano}">${nodo.hijos.map((x) => htmlNodo(x, idResena, nivel + 1)).join('')}</div>`
         : '');
   }
 
@@ -236,7 +235,7 @@ function htmlNodo(nodo, idResena, sesion, nivel) {
     </div>`;
 }
 
-function htmlResena(r, sesion) {
+function htmlResena(r) {
   const id = escaparHTML(r.id);
   const clave = 'r-' + r.id;
   const abierto = estado.abiertos.has(clave);
@@ -244,9 +243,10 @@ function htmlResena(r, sesion) {
   let hilo = '';
   if (r.total_respuestas > 0) {
     const arbol = construirArbol(r.respuestas);
+    // Las respuestas directas usan la misma clase que las anidadas: corridas a la derecha con línea guía
     hilo = botonVerRespuestas(clave, arbol.length, abierto)
       + (abierto
-        ? `<div class="rd-hilo">${arbol.map((nodo) => htmlNodo(nodo, r.id, sesion, 0)).join('')}</div>`
+        ? `<div class="rd-hijos">${arbol.map((nodo) => htmlNodo(nodo, r.id, 0)).join('')}</div>`
         : '');
   }
 
@@ -260,7 +260,7 @@ function htmlResena(r, sesion) {
       ${r.comentario ? `<p>${textoHTML(r.comentario)}</p>` : ''}
       <span class="resena__autor">Por <strong>${escaparHTML(r.username)}</strong> · ${escaparHTML(tiempoRelativo(r.fecha_publicacion) || 'Reciente')}</span>
       <div class="rs-acciones">
-        ${botonVoto('like_resena', r.id, null, r.likes, r.dio_like, r.permisos.dar_like, sesion)}
+        ${botonVoto('like_resena', r.id, null, r.likes, r.dio_like)}
         <button type="button" class="rs-enlace" data-accion="abrir_respuesta" data-resena="${id}">Responder</button>
         ${r.permisos.eliminar
           ? `<button type="button" class="rs-enlace rs-enlace--peligro" data-accion="eliminar_resena" data-resena="${id}">Eliminar</button>` : ''}
