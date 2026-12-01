@@ -881,3 +881,55 @@ input[readonly] { background: var(--fondo); color: var(--suave); }
         grid-template-columns: 1fr;
     }
 }
+
+/* Menú de cuenta desplegable al pasar el cursor */
+.menu-cuenta {
+    position: relative;
+}
+
+.menu-cuenta .menu-desplegable {
+    display: none;
+}
+
+.menu-cuenta:hover .menu-desplegable,
+.menu-cuenta:focus-within .menu-desplegable,
+.menu-cuenta[open] .menu-desplegable {
+    display: block;
+}
+
+/* Posición del menú desplegable de cuenta */
+.menu-cuenta {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.menu-cuenta summary {
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.menu-desplegable {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    display: none;
+    min-width: 180px;
+    z-index: 1000;
+    background: var(--blanco);
+    border: 1px solid var(--linea);
+    border-radius: 8px;
+    box-shadow: 0 8px 20px rgba(23, 29, 69, 0.15);
+}
+
+.menu-cuenta:hover .menu-desplegable,
+.menu-cuenta:focus-within .menu-desplegable,
+.menu-cuenta[open] .menu-desplegable {
+    display: block;
+}
+
+.menu-desplegable a {
+    display: block;
+    padding: 10px 14px;
+    white-space: nowrap;
+}
