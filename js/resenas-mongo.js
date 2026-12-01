@@ -238,7 +238,7 @@ function htmlResena(r) {
     <article class="resena rs-resena" id="resena-${id}">
       <div class="rs-cabeza">
         ${dibujarEstrellas(r.puntuacion)}
-        ${r.etiqueta ? `<span class="rs-etiqueta">✓ ${escaparHTML(r.etiqueta)}</span>` : ''}
+${r.etiqueta ? `<span class="rs-etiqueta">${escaparHTML(r.etiqueta)}</span>` : ''}
       </div>
       ${r.titulo ? `<h3>${escaparHTML(r.titulo)}</h3>` : ''}
       ${r.comentario ? `<p>${textoHTML(r.comentario)}</p>` : ''}

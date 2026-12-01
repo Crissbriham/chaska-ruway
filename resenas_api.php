@@ -226,7 +226,7 @@ if ($accion === 'crear') {
         'id_producto'       => $idp,
         'id_comprador'      => $ident['id'],
         'id_pedido'         => $pedido,
-        'perfil_comprador'  => ['username' => $ident['username'], 'etiqueta' => 'Compra Verificada'],
+'perfil_comprador'  => ['username' => $ident['username'], 'etiqueta' => 'Comprador verificado'],
         'titulo'            => $titulo,
         'comentario'        => $coment,
         'puntuacion'        => $punt,
