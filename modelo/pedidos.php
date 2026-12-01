@@ -92,3 +92,77 @@ function obtenerPasosPedido() {
 function obtenerOrdenEstados() {
     return array_column(filas("SELECT nombre, orden FROM Estado_Pedido"), 'orden', 'nombre');
 }
+
+
+/* ---------- Pago simulado: datos según el método ---------- */
+
+/* Tipo de pantalla de pago según el nombre del método en Metodo_Pago */
+function tipoMetodoPago($nombre) {
+    $n = mb_strtolower((string)$nombre);
+    if (str_contains($n, 'tarjeta') || str_contains($n, 'visa') || str_contains($n, 'mastercard')) return 'tarjeta';
+    if (str_contains($n, 'yape') || str_contains($n, 'plin')) return 'billetera';
+    if (str_contains($n, 'transfer')) return 'transferencia';
+    return 'efectivo';
+}
+
+/* Revisa los datos del pago antes de crear el pedido.
+   Devuelve ['tipo', 'comentario', 'ultimos'] o lanza RuntimeException con el mensaje para el comprador.
+   Nunca recibe el número completo de la tarjeta ni el CVV. */
+function validarDatosPago($tipo, $post, $total, $nombre_metodo = '') {
+    $txt = fn($k) => trim((string)($post[$k] ?? ''));
+
+    if ($tipo === 'tarjeta') {
+        $ultimos = $txt('pago_ultimos');
+        $marca = $txt('pago_marca');
+        $titular = $txt('pago_titular');
+        $vence = $txt('pago_vence');
+        if (!preg_match('/^\d{4}$/', $ultimos) || !in_array($marca, ['Visa', 'Mastercard'], true)) {
+            throw new RuntimeException('Revisa el número de tarjeta.');
+        }
+        if ($nombre_metodo !== '' && stripos($nombre_metodo, $marca) === false) {
+            throw new RuntimeException('Ese número es de una tarjeta ' . $marca . '. Elige "Tarjeta ' . $marca . '" como método de pago.');
+        }
+        if ($titular === '' || mb_strlen($titular) > 60) throw new RuntimeException('Escribe el nombre que aparece en la tarjeta.');
+        if (!preg_match('/^(0[1-9]|1[0-2])\/(\d{2})$/', $vence, $m)) throw new RuntimeException('Escribe el vencimiento como MM/AA.');
+        $fin_mes = mktime(23, 59, 59, (int)$m[1] + 1, 0, 2000 + (int)$m[2]);
+        if ($fin_mes < time()) throw new RuntimeException('La tarjeta está vencida.');
+        return ['tipo' => $tipo, 'ultimos' => $ultimos,
+                'comentario' => 'Pago aprobado con ' . $marca . ' terminada en ' . $ultimos . ' (' . $titular . ')'];
+    }
+
+    if ($tipo === 'billetera' || $tipo === 'transferencia') {
+        $op = $txt('pago_operacion');
+        $max = $tipo === 'billetera' ? 10 : 12;
+        if (!preg_match('/^\d{6,' . $max . '}$/', $op)) throw new RuntimeException('Escribe el número de operación (solo números, de 6 a ' . $max . ' dígitos).');
+        return ['tipo' => $tipo, 'ultimos' => null,
+                'comentario' => ($tipo === 'billetera' ? 'Pago aprobado con ' . ($nombre_metodo !== '' ? $nombre_metodo : 'billetera digital') : 'Transferencia confirmada') . ', operación ' . $op];
+    }
+
+    // Efectivo contra entrega
+    $con = $txt('pago_efectivo');
+    $comentario = 'Pago contra entrega en efectivo';
+    if ($con !== '') {
+        if (!is_numeric($con) || (float)$con < $total) throw new RuntimeException('El monto en efectivo debe ser igual o mayor al total del pedido.');
+        $vuelto = (float)$con - $total;
+        $comentario .= ': paga con ' . soles($con) . ($vuelto > 0 ? ', llevar vuelto de ' . soles($vuelto) : ', monto exacto');
+    }
+    return ['tipo' => 'efectivo', 'ultimos' => null, 'comentario' => $comentario];
+}
+
+/* Guarda el detalle en el historial del pedido y, si fue tarjeta, sus últimos 4 dígitos para la próxima compra.
+   Si algo falla aquí el pedido ya está creado, así que solo se registra el error. */
+function registrarDetallePago($id_comprador, $id_pedido, $id_metodo, $pago) {
+    try {
+        $estado = $pago['tipo'] === 'efectivo' ? 'Pendiente' : 'Pagado';
+        ejecutar("UPDATE Historial_Compra SET comentario = ?
+                  WHERE id_pedido = ? AND id_estado = (SELECT id_estado FROM Estado_Pedido WHERE nombre = ?)",
+                 "sis", $pago['comentario'], $id_pedido, $estado);
+        if ($pago['ultimos']) {
+            ejecutar("INSERT INTO Comprador_MetodoPago (id_comprador, id_metodo, ultimos_digitos)
+                      VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE ultimos_digitos = VALUES(ultimos_digitos)",
+                     "iis", $id_comprador, $id_metodo, $pago['ultimos']);
+        }
+    } catch (mysqli_sql_exception $ex) {
+        error_log('[pago] No se guardó el detalle del pago del pedido ' . $id_pedido . ': ' . $ex->getMessage());
+    }
+}

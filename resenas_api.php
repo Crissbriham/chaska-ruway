@@ -141,7 +141,11 @@ function prepararResena($r, $ident, $dueno) {
         'dio_like'          => $ident ? in_array($ident['clave'], $likesPor, true) : false,
         'respuestas'        => $hilos,
         'total_respuestas'  => count($hilos),
-        'permisos'          => ['eliminar' => (bool)$mia, 'dar_like' => (bool)($ident && !$mia), 'responder' => (bool)$ident],
+  'permisos' => [
+    'eliminar' => (bool)($mia || $dueno),
+    'dar_like' => (bool)($ident && !$mia),
+    'responder' => (bool)$ident
+],
     ];
 }
 
@@ -226,7 +230,7 @@ if ($accion === 'crear') {
         'id_producto'       => $idp,
         'id_comprador'      => $ident['id'],
         'id_pedido'         => $pedido,
-        'perfil_comprador'  => ['username' => $ident['username'], 'etiqueta' => 'Compra Verificada'],
+'perfil_comprador'  => ['username' => $ident['username'], 'etiqueta' => 'Comprador verificado'],
         'titulo'            => $titulo,
         'comentario'        => $coment,
         'puntuacion'        => $punt,

@@ -280,9 +280,23 @@ form:has(#dir-nueva:checked) .campos-nueva { display: grid; }
 
 
 /* ---------- Buscador del catálogo ---------- */
-.buscador { margin-bottom: 1.5rem; }
-.buscador__caja { position: relative; max-width: 640px; }
-.buscador__caja input[type=search] { padding: .85rem 3.4rem .85rem 1.2rem; border-radius: 999px; font-size: 1.05rem; }
+.buscador {
+  width: 100%;
+  margin-bottom: 1rem;
+}
+
+.buscador__caja {
+  position: relative;
+  width: 100%;
+  max-width: none;
+}
+
+.buscador__caja input[type=search] {
+  width: 100%;
+  padding: .85rem 3.4rem .85rem 1.2rem;
+  border-radius: 999px;
+  font-size: 1.05rem;
+}
 .buscador__lupa { position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%; background: var(--cochinilla); color: var(--blanco); display: grid; place-items: center; cursor: pointer; }
 .buscador__lupa:hover { background: var(--cochinilla-osc); }
 .buscador__lupa svg { width: 18px; height: 18px; }
@@ -384,7 +398,12 @@ body {
 .chip { display: inline-block; padding: .4rem .95rem; border-radius: 999px; border: 1px solid #C9C7BD; background: var(--blanco); color: var(--texto); text-decoration: none; font-weight: 500; font-size: .95rem; }
 .chip:hover { border-color: var(--cochinilla); color: var(--cochinilla); }
 .chip[aria-current="true"] { background: var(--noche); border-color: var(--noche); color: var(--fondo); }
-.resultado { margin: 0 0 1.25rem; }
+.resultado {
+  margin: 0 0 1.5rem;
+  color: var(--suave);
+  font-size: .9rem;
+  line-height: 1.5;
+}
 
 .tarjeta { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; box-shadow: 0 1px 2px rgba(23,29,69,.05); }
 .tarjeta:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(23,29,69,.13); border-color: #C9C7BD; }
@@ -584,19 +603,16 @@ input[readonly] { background: var(--fondo); color: var(--suave); }
 .menu-cuenta .menu-desplegable {
   display: none;
 }
-
 .menu-cuenta:hover .menu-desplegable,
-.menu-cuenta:focus-within .menu-desplegable,
 .menu-cuenta[open] .menu-desplegable {
   display: block;
 }
 
-/* Contenedor desplegable */
 .menu-cuenta .menu-desplegable {
   position: absolute;
   top: 100%;
-  right: 0;
-  left: auto;
+  left: 0;
+  right: auto;
   min-width: 190px;
   padding: .4rem;
   background: var(--blanco);
@@ -910,3 +926,48 @@ input[readonly] { background: var(--fondo); color: var(--suave); }
         grid-template-columns: 1fr;
     }
 }
+
+
+/* ---------- Pantallas de pago (tarjeta, Yape/Plin, transferencia, efectivo) ---------- */
+.pago-panel { padding: 1.25rem; background: var(--blanco); border: 1px solid var(--linea); border-radius: 8px; }
+.pago-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+.pago-campos .completo { grid-column: 1 / -1; }
+.pago-texto { margin: 0 0 1rem; color: var(--suave); }
+.pago-error { margin: .75rem 0 0; padding: .7rem 1rem; border-radius: 6px; background: #fdecee; color: var(--cochinilla-osc); font-weight: 600; }
+
+.tarjeta-vista { max-width: 340px; aspect-ratio: 1.586; margin: 0 0 1.25rem; padding: 1.1rem 1.3rem; border-radius: 14px; color: #fff;
+  display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 10px 24px rgba(23,29,69,.25);
+  background: linear-gradient(135deg, var(--anil), var(--noche)); transition: background .3s; }
+.tarjeta-vista[data-marca="Visa"] { background: linear-gradient(135deg, #1a3a8f, #0b1a4a); }
+.tarjeta-vista[data-marca="Mastercard"] { background: linear-gradient(135deg, #3a3a3a, #111); }
+.tarjeta-vista__fila { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; }
+.tarjeta-vista__chip { width: 42px; height: 32px; border-radius: 6px; background: linear-gradient(135deg, #e9c46a, #b8892b); }
+.tarjeta-vista__marca { font: italic 800 1.25rem/1 var(--sans); letter-spacing: .5px; }
+.tarjeta-vista__numero { font: 600 1.35rem/1 ui-monospace, "Courier New", monospace; letter-spacing: 2px; }
+.tarjeta-vista small { display: block; font-size: .68rem; opacity: .75; text-transform: uppercase; letter-spacing: 1px; }
+.tarjeta-vista span { font-size: .92rem; text-transform: uppercase; }
+
+.billetera { display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap; padding: 1rem; border-radius: 10px; color: #fff; background: #6b1f74; }
+.billetera[data-app="plin"] { background: #0e7c86; }
+.billetera__qr { width: 170px; height: 170px; padding: 8px; background: #fff; border-radius: 10px; flex: none; position: relative; }
+.billetera__qr svg { width: 100%; height: 100%; display: block; }
+.billetera__qr.vencido svg { opacity: .15; }
+.billetera__info p { margin: 0 0 .35rem; }
+.billetera__titulo { font-size: 1.05rem; }
+.billetera__monto { font: 800 2rem/1.1 var(--serif); }
+.billetera__dato { font-size: .92rem; opacity: .9; }
+.billetera__tiempo { margin-top: .5rem !important; font-size: .9rem; }
+.billetera .enlace-boton { color: #fff; }
+.pago-pasos { margin: 1rem 0; padding-left: 1.25rem; color: var(--suave); font-size: .95rem; }
+
+.cuenta-banco { display: grid; grid-template-columns: auto 1fr; gap: .45rem 1.25rem; margin: 0 0 1rem; padding: 1rem; background: var(--fondo); border-radius: 6px; }
+.cuenta-banco dt { color: var(--suave); }
+.cuenta-banco dd { margin: 0; font-weight: 600; }
+
+.procesando { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(23,29,69,.6); }
+.procesando[hidden] { display: none; }
+.procesando__caja { display: grid; justify-items: center; gap: .6rem; padding: 2rem 2.5rem; background: var(--blanco); border-radius: 12px; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,.25); }
+.procesando__caja span:last-child { color: var(--suave); font-size: .9rem; }
+.procesando__rueda { width: 44px; height: 44px; border: 4px solid var(--linea); border-top-color: var(--cochinilla); border-radius: 50%; animation: girar .8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (max-width: 560px) { .pago-campos { grid-template-columns: 1fr; } .billetera { justify-content: center; text-align: center; } }

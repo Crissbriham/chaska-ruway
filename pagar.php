@@ -11,6 +11,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id_metodo = (int)($_POST['id_metodo'] ?? 0);
     $dir = $_POST['id_direccion'] ?? '';
     try {
+        // Datos del pago (tarjeta, código de operación, etc.): se validan ANTES de guardar la dirección y crear el pedido
+        $metodo = fila("SELECT nombre FROM Metodo_Pago WHERE id_metodo = ? AND activo = 1", "i", $id_metodo);
+        if (!$metodo) throw new RuntimeException('Elige un método de pago válido.');
+        $total_carrito = 0;
+        foreach (obtenerItemsCarrito($idu) as $it) $total_carrito += $it['precio'] * $it['cantidad'];
+        $pago = validarDatosPago(tipoMetodoPago($metodo['nombre']), $_POST, $total_carrito, $metodo['nombre']);
+
         if ($dir === 'nueva') {
             $d = [];
             foreach (['destinatario', 'telefono', 'departamento', 'provincia', 'distrito', 'direccion', 'referencia', 'alias'] as $c) {
@@ -24,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $id_direccion = (int)$dir;
         }
         $id_pedido = procesarCompra($idu, $id_metodo, $id_direccion);
+        registrarDetallePago($idu, $id_pedido, $id_metodo, $pago);
         avisar('Listo. Registramos tu pedido #' . numeroPedidoComprador($idu, $id_pedido) . '.');
         ir('pedidos.php?nuevo=' . $id_pedido);
     } catch (RuntimeException $ex) {
@@ -84,7 +92,7 @@ include 'includes/cabecera.php';
         <legend>Método de pago</legend>
         <?php foreach ($metodos as $i => $m): ?>
           <label class="opcion">
-            <input type="radio" name="id_metodo" value="<?= (int)$m['id_metodo'] ?>" <?= $i === 0 ? 'checked' : '' ?> required>
+            <input type="radio" name="id_metodo" value="<?= (int)$m['id_metodo'] ?>" data-tipo="<?= e(tipoMetodoPago($m['nombre'])) ?>" <?= $i === 0 ? 'checked' : '' ?> required>
             <div>
               <strong><?= e($m['nombre']) ?><?= $m['ultimos_digitos'] ? ' terminada en ' . e($m['ultimos_digitos']) : '' ?></strong>
               <span><?= e($m['alias'] ? 'Guardado como “' . $m['alias'] . '”' : $m['descripcion']) ?></span>
@@ -92,6 +100,8 @@ include 'includes/cabecera.php';
           </label>
         <?php endforeach; ?>
       </fieldset>
+
+      <?php include 'includes/pago_paneles.php'; ?>
     </div>
 
     <aside class="caja resumen">
@@ -105,9 +115,19 @@ include 'includes/cabecera.php';
         <dt>Envío</dt><dd>Gratis</dd>
         <dt class="total">Total</dt><dd class="total"><?= soles($total) ?></dd>
       </dl>
-      <button class="boton boton--ancho" type="submit">Confirmar compra por <?= soles($total) ?></button>
+      <button class="boton boton--ancho" type="submit" id="boton-pagar" data-total="<?= e(soles($total)) ?>">Confirmar compra por <?= soles($total) ?></button>
       <p class="nota-demo">Proyecto universitario de demostración: no se realiza ningún cobro real.</p>
       <p class="nota-demo"><a href="carrito.php">Volver al carrito</a></p>
     </aside>
   </form>
+  <div class="procesando" id="procesando" hidden>
+    <div class="procesando__caja" role="status" aria-live="polite">
+      <span class="procesando__rueda" aria-hidden="true"></span>
+      <strong id="procesando-texto">Procesando tu pago...</strong>
+      <span>No cierres ni recargues esta página.</span>
+    </div>
+  </div>
+  <script>const PAGO_TOTAL = <?= json_encode(round($total, 2)) ?>;</script>
+  <script src="js/qrcode.js"></script>
+  <script src="js/pago.js"></script>
 <?php include 'includes/pie.php'; ?>
