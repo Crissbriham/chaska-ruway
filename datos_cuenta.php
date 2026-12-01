@@ -5,7 +5,7 @@ require_once 'modelo/cuenta.php';
 $rol = vendedorActual() ? 'vendedor' : (compradorActual() ? 'comprador' : null);
 
 if (!$rol) {
-    $_SESSION['volver'] = 'datos-cuenta.php';
+    $_SESSION['volver'] = 'datos_cuenta.php';
     avisar('Inicia sesión para modificar tus datos.', 'error');
     ir('login.php');
 }
@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ];
 
         avisar(implode(' ', $errores), 'error');
-        ir('datos-cuenta.php');
+        ir('datos_cuenta.php');
     }
 
     try {
@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         avisar('No se pudieron guardar los cambios. Comprueba que el usuario y el correo no estén registrados.', 'error');
     }
 
-    ir('datos-cuenta.php');
+    ir('datos_cuenta.php');
 }
 
 $viejo = $_SESSION['form'] ?? [];
@@ -76,7 +76,7 @@ include 'includes/cabecera.php';
 
 <div class="cuenta dos-columnas">
 
-    <form method="post" action="datos-cuenta.php" class="caja">
+    <form method="post" action="datos_cuenta.php" class="caja">
 
         <h2>Modificar usuario y correo</h2>
 
