@@ -106,10 +106,10 @@ include 'includes/cabecera.php';
               <input type="hidden" name="volver" value="<?= e(paginaActual()) ?>">
               <button class="boton" type="submit">Marcar como entregado</button>
             </form>
-          <?php elseif ($pe['yo_envie'] && !in_array($pe['estado_pedido'], ['Enviado', 'Entregado', 'Cancelado'], true)): ?>
-            <p class="envio-dato acciones-pedido">Ya despachaste tus productos. El pedido pasará a "Enviado" cuando el otro taller despache los suyos.</p>
-          <?php elseif ($pe['estado_pedido'] === 'Enviado' && $pe['yo_entregue']): ?>
-            <p class="envio-dato acciones-pedido">Ya marcaste tus productos como entregados. Falta que el otro taller confirme los suyos.</p>
+<?php elseif ($pe['yo_entregue'] && !in_array($pe['estado_pedido'], ['Entregado', 'Cancelado'], true)): ?>
+    <p class="envio-dato acciones-pedido">Ya marcaste tus productos como entregados. El pedido pasará a "Entregado" cuando los demás talleres entreguen los suyos.</p>
+<?php elseif ($pe['yo_envie'] && !in_array($pe['estado_pedido'], ['Enviado', 'Entregado', 'Cancelado'], true)): ?>
+    <p class="envio-dato acciones-pedido">Ya despachaste tus productos. El pedido pasará a "Enviado" cuando los demás talleres despachen los suyos.</p>
           <?php elseif ($pe['estado_pedido'] === 'Pendiente'): ?>
             <p class="envio-dato acciones-pedido">Esperando la confirmación del pago.</p>
           <?php endif; ?>
