@@ -616,3 +616,267 @@ input[readonly] { background: var(--fondo); color: var(--suave); }
     left: 0;
   }
 }
+
+/* ---------- Configuración de cuenta ---------- */
+
+.cuenta {
+    margin: 2rem auto;
+    align-items: start;
+}
+
+.cuenta .caja {
+    padding: 2rem;
+    border: 1px solid var(--linea);
+    border-radius: 12px;
+    background: var(--blanco);
+    box-shadow: 0 3px 12px rgba(23, 29, 69, 0.06);
+}
+
+.cuenta h2 {
+    color: var(--noche);
+    font-family: var(--serif);
+    font-size: 1.5rem;
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 1px solid var(--linea);
+}
+
+.cuenta h3 {
+    color: var(--anil);
+    font-size: 1.1rem;
+    margin-bottom: 0.4rem;
+}
+
+.cuenta .campo {
+    margin-bottom: 1.3rem;
+}
+
+.cuenta .campo label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-weight: 600;
+    color: var(--noche);
+}
+
+.cuenta .campo p {
+    color: var(--suave);
+    margin-top: 0.3rem;
+}
+
+.cuenta .ayuda {
+    color: var(--suave);
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.cuenta input,
+.cuenta select,
+.cuenta textarea {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid var(--linea);
+    border-radius: 7px;
+    background: var(--blanco);
+    color: var(--texto);
+    font: inherit;
+}
+
+.cuenta input:focus,
+.cuenta select:focus,
+.cuenta textarea:focus {
+    outline: none;
+    border-color: var(--anil);
+    box-shadow: 0 0 0 3px rgba(38, 48, 107, 0.12);
+}
+
+.cuenta textarea {
+    min-height: 120px;
+    resize: vertical;
+}
+
+.cuenta .fila-campos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+}
+
+.cuenta .boton {
+    display: inline-block;
+    margin: 0.4rem 0.4rem 0.4rem 0;
+}
+
+.cuenta .campo + .campo {
+    border-top: 1px solid var(--linea);
+    padding-top: 1rem;
+}
+
+@media (max-width: 700px) {
+    .cuenta.dos-columnas {
+        grid-template-columns: 1fr;
+    }
+
+    .cuenta .caja {
+        padding: 1.3rem;
+    }
+}
+
+@media (max-width: 560px) {
+    .cuenta .fila-campos {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .cuenta .boton {
+        width: 100%;
+        text-align: center;
+    }
+}
+
+
+/* ---------- Panel de mi cuenta ---------- */
+
+.cuenta-panel {
+    max-width: 900px;
+    margin: 2rem auto;
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.cuenta-resumen,
+.cuenta-configuracion {
+    background: var(--blanco);
+    border: 1px solid var(--linea);
+    border-radius: 12px;
+    padding: 1.6rem;
+    box-shadow: 0 3px 12px rgba(23, 29, 69, 0.05);
+}
+
+.cuenta-identidad {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.cuenta-avatar {
+    width: 54px;
+    height: 54px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--anil);
+    color: var(--blanco);
+    font-size: 1.5rem;
+    font-weight: bold;
+}
+
+.cuenta-identidad h2 {
+    font-size: 1.15rem;
+    color: var(--noche);
+    margin: 0;
+}
+
+.cuenta-identidad p {
+    color: var(--suave);
+    margin: 0.25rem 0 0;
+}
+
+.cuenta-correo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 1rem 0;
+    border-top: 1px solid var(--linea);
+}
+
+.cuenta-correo span,
+.cuenta-fecha {
+    color: var(--suave);
+    font-size: 0.85rem;
+}
+
+.cuenta-correo strong {
+    color: var(--texto);
+    overflow-wrap: anywhere;
+}
+
+.cuenta-fecha {
+    padding-top: 1rem;
+    border-top: 1px solid var(--linea);
+}
+
+.cuenta-encabezado {
+    margin-bottom: 1rem;
+}
+
+.cuenta-encabezado h2 {
+    color: var(--noche);
+    font-size: 1.35rem;
+    margin: 0 0 0.4rem;
+}
+
+.cuenta-encabezado p {
+    color: var(--suave);
+    font-size: 0.9rem;
+    margin: 0;
+}
+
+.cuenta-opcion {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.1rem 0;
+    text-decoration: none;
+    border-top: 1px solid var(--linea);
+    transition: background 0.2s ease;
+}
+
+.cuenta-icono {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: var(--fondo);
+    color: var(--anil);
+    font-weight: bold;
+}
+
+.cuenta-opcion-texto {
+    flex: 1;
+}
+
+.cuenta-opcion h3 {
+    color: var(--noche);
+    font-size: 1rem;
+    margin: 0 0 0.25rem;
+}
+
+.cuenta-opcion p {
+    color: var(--suave);
+    font-size: 0.85rem;
+    margin: 0;
+    line-height: 1.4;
+}
+
+.cuenta-flecha {
+    color: var(--anil);
+    font-size: 1.8rem;
+    line-height: 1;
+}
+
+.cuenta-opcion:hover {
+    background: var(--fondo);
+}
+
+@media (max-width: 700px) {
+    .cuenta-panel {
+        grid-template-columns: 1fr;
+    }
+}

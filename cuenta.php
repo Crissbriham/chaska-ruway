@@ -25,55 +25,80 @@ $pagina = 'cuenta';
 include 'includes/cabecera.php';
 ?>
 
+
 <h1 class="pagina-titulo">Mi cuenta</h1>
 
-<div class="cuenta dos-columnas">
+<div class="cuenta-panel">
 
-    <section class="caja">
-        <h2>Mis datos</h2>
+    <!-- Información principal -->
+    <section class="cuenta-resumen">
 
-        <div class="campo">
-            <label>Nombre</label>
-            <p><?= e($cuenta['nombres'] . ' ' . $cuenta['apellidos']) ?></p>
+        <div class="cuenta-identidad">
+            <div class="cuenta-avatar">
+                <?= e(mb_strtoupper(mb_substr($cuenta['nombres'], 0, 1, 'UTF-8'), 'UTF-8')) ?>
+            </div>
+
+            <div>
+                <h2><?= e($cuenta['nombres'] . ' ' . $cuenta['apellidos']) ?></h2>
+                <p>@<?= e($cuenta['username']) ?></p>
+            </div>
         </div>
 
-        <div class="campo">
-            <label>Nombre de usuario</label>
-            <p><?= e($cuenta['username']) ?></p>
+        <div class="cuenta-correo">
+            <span>Correo electrónico</span>
+            <strong><?= e($cuenta['email']) ?></strong>
         </div>
 
-        <div class="campo">
-            <label>Correo electrónico</label>
-            <p><?= e($cuenta['email']) ?></p>
+        <div class="cuenta-fecha">
+            Miembro desde <?= fecha($cuenta['fecha_registro']) ?>
         </div>
 
-        <p class="ayuda">
-            Cuenta creada el <?= fecha($cuenta['fecha_registro']) ?>.
-        </p>
     </section>
 
-    <section class="caja">
-        <h2>Configuración</h2>
+    <!-- Configuración -->
+    <section class="cuenta-configuracion">
 
-        <div class="campo">
-            <h3>Perfil</h3>
-            <p class="ayuda">Modifica tus datos personales y la información de tu taller.</p>
-            <a href="perfil.php" class="boton">Editar perfil</a>
+        <div class="cuenta-encabezado">
+            <h2>Configuración de cuenta</h2>
+            <p>Administra tu información personal y la seguridad de tu cuenta.</p>
         </div>
 
-        <div class="campo">
-            <h3>Datos de acceso</h3>
-            <p class="ayuda">Cambia tu nombre de usuario y correo electrónico.</p>
-            <a href="datos_cuenta.php" class="boton">Editar datos de acceso</a>
-        </div>
+        <a href="perfil.php" class="cuenta-opcion">
+            <div class="cuenta-icono">
+                <span>01</span>
+            </div>
+            <div class="cuenta-opcion-texto">
+                <h3>Perfil</h3>
+                <p>Modifica tus datos personales y la información de tu taller.</p>
+            </div>
+            <span class="cuenta-flecha">›</span>
+        </a>
 
-        <div class="campo">
-            <h3>Seguridad</h3>
-            <p class="ayuda">Actualiza la contraseña de tu cuenta.</p>
-            <a href="seguridad.php" class="boton">Cambiar contraseña</a>
-        </div>
+        <a href="datos_cuenta.php" class="cuenta-opcion">
+            <div class="cuenta-icono">
+                <span>02</span>
+            </div>
+            <div class="cuenta-opcion-texto">
+                <h3>Datos de acceso</h3>
+                <p>Cambia tu nombre de usuario y correo electrónico.</p>
+            </div>
+            <span class="cuenta-flecha">›</span>
+        </a>
+
+        <a href="seguridad.php" class="cuenta-opcion">
+            <div class="cuenta-icono">
+                <span>03</span>
+            </div>
+            <div class="cuenta-opcion-texto">
+                <h3>Seguridad</h3>
+                <p>Actualiza la contraseña de tu cuenta.</p>
+            </div>
+            <span class="cuenta-flecha">›</span>
+        </a>
+
     </section>
 
 </div>
 
 <?php include 'includes/pie.php'; ?>
+
