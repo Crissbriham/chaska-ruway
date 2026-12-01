@@ -592,17 +592,18 @@ input[readonly] { background: var(--fondo); color: var(--suave); }
 }
 
 /* Contenedor desplegable */
-.menu-desplegable {
+.menu-cuenta .menu-desplegable {
   position: absolute;
-  top: calc(100% + .45rem);
+  top: 100%;
   right: 0;
+  left: auto;
   min-width: 190px;
   padding: .4rem;
   background: var(--blanco);
   border: 1px solid var(--linea);
   border-radius: 6px;
   box-shadow: 0 10px 25px rgba(23,29,69,.14);
-  z-index: 30;
+  z-index: 100;
 }
 
 /* Opciones del desplegable */
@@ -639,9 +640,9 @@ input[readonly] { background: var(--fondo); color: var(--suave); }
     margin-left: 0;
   }
 
-  .menu-desplegable {
-    right: auto;
-    left: 0;
+  .menu-cuenta .menu-desplegable {
+    right: 0;
+    left: auto;
   }
 }
 
