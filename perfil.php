@@ -204,6 +204,7 @@ include 'includes/cabecera.php';
         <?php endif; ?>
 
         <button class="boton" type="submit">Guardar cambios</button>
+        <a href="cuenta.php" class="boton">Volver a mi cuenta</a>
 
     </form>
 
