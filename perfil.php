@@ -1,4 +1,3 @@
-
 <?php
 require_once 'includes/helpers.php';
 require_once 'modelo/cuenta.php';
@@ -111,7 +110,7 @@ include 'includes/cabecera.php';
 
 <h1 class="pagina-titulo">Mi perfil</h1>
 
-<div class="cuenta dos-columnas">
+<div class="cuenta dos-columnas perfil-edicion">
 
     <form method="post" action="perfil.php" class="caja">
 
