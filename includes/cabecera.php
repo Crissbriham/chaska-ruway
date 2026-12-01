@@ -103,49 +103,49 @@ if ($hero) {
 
                     </div>
                 </details>
+<?php elseif ($idc): ?>
 
-            <?php elseif ($idc): ?>
+    <!-- NAVEGACIÓN DEL COMPRADOR -->
 
-                <!-- NAVEGACIÓN DEL COMPRADOR -->
+    <a href="index.php#catalogo"
+       <?= $pagina === 'catalogo' ? 'aria-current="page"' : '' ?>>
+        Catálogo
+    </a>
 
-                <a href="index.php#catalogo"
-                   <?= $pagina === 'catalogo' ? 'aria-current="page"' : '' ?>>
-                    Catálogo
-                </a>
+    <a class="carrito-enlace" href="carrito.php"
+       <?= in_array($pagina, ['carrito', 'pagar'], true) ? 'aria-current="page"' : '' ?>>
+        Carrito
+        <span class="contador"><?= $num_carrito ?></span>
+    </a>
 
-                <a class="carrito-enlace" href="carrito.php"
-                   <?= in_array($pagina, ['carrito', 'pagar'], true) ? 'aria-current="page"' : '' ?>>
-                    Carrito
-                    <span class="contador"><?= $num_carrito ?></span>
-                </a>
+    <a href="pedidos.php"
+       <?= $pagina === 'pedidos' ? 'aria-current="page"' : '' ?>>
+        Mis pedidos
+    </a>
 
-                <details class="menu-cuenta">
-                    <summary>
-                        Hola, <?= e($_SESSION['nombre'] ?? 'Comprador') ?>
-                        <span class="flecha">▾</span>
-                    </summary>
+    <a href="favoritos.php"
+       <?= $pagina === 'favoritos' ? 'aria-current="page"' : '' ?>>
+        Favoritos
+    </a>
 
-                    <div class="menu-desplegable">
+    <details class="menu-cuenta">
+        <summary>
+            Hola, <?= e($_SESSION['nombre'] ?? 'Comprador') ?>
+            <span class="flecha">▾</span>
+        </summary>
 
-                        <a href="cuenta.php"
-                           <?= $pagina === 'cuenta' ? 'aria-current="page"' : '' ?>>
-                            Mi cuenta
-                        </a>
+        <div class="menu-desplegable">
 
-                        <a href="pedidos.php">
-                            Mis pedidos
-                        </a>
+            <a href="cuenta.php">
+                Mi cuenta
+            </a>
 
-                        <a href="favoritos.php">
-                            Favoritos
-                        </a>
+            <a href="logout.php" class="salir">
+                Cerrar sesión
+            </a>
 
-                        <a href="logout.php" class="salir">
-                            Cerrar sesión
-                        </a>
-
-                    </div>
-                </details>
+        </div>
+    </details>
 
             <?php else: ?>
 
