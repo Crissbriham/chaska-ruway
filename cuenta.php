@@ -46,10 +46,17 @@ include 'includes/cabecera.php';
                 </div>
             </div>
 
-            <div class="cuenta-correo">
-                <span>Correo electrónico</span>
-                <strong><?= e($cuenta['email']) ?></strong>
-            </div>
+<div class="cuenta-correo">
+    <span>Correo electrónico</span>
+    <strong><?= e($cuenta['email']) ?></strong>
+</div>
+
+<div class="cuenta-correo">
+    <span>Teléfono</span>
+    <strong>
+        <?= !empty($cuenta['telefono']) ? e($cuenta['telefono']) : 'No registrado' ?>
+    </strong>
+</div>
 
             <div class="cuenta-fecha">
                 Miembro desde <?= fecha($cuenta['fecha_registro']) ?>
