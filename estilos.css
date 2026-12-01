@@ -122,7 +122,11 @@ textarea { min-height: 110px; resize: vertical; }
 .hero { background: var(--noche); color: var(--fondo); overflow: hidden; }
 .hero .envoltura { display: grid; grid-template-columns: 1.4fr 1fr; align-items: center; gap: 2rem; padding-block: clamp(3rem, 8vw, 6rem); }
 .hero h1 { font-size: clamp(3.2rem, 10vw, 7rem); font-weight: 800; letter-spacing: -.015em; margin-bottom: .2em; }
-.hero__lema { font-size: clamp(1.2rem, 2.2vw, 1.5rem); max-width: 30ch; margin: 0 0 .6rem; }
+.hero__lema {
+  font-size: clamp(1.2rem, 2.2vw, 1.5rem);
+  max-width: none;
+  margin: 0 0 .6rem;
+}
 .hero__quechua { font-family: var(--serif); font-style: italic; color: #C9CCE6; margin: 0 0 2rem; max-width: 40ch; }
 .lucero { width: min(100%, 300px); aspect-ratio: 1; position: relative; justify-self: center; }
 .lucero::before, .lucero::after { content: ""; position: absolute; inset: 15%; background: var(--qolle); }
@@ -323,7 +327,17 @@ body {
 .hero__acciones { display: flex; flex-wrap: wrap; gap: .75rem; }
 .boton--fantasma { background: transparent; border-color: rgba(246,246,243,.55); color: var(--fondo); }
 .boton--fantasma:hover { background: rgba(246,246,243,.1); border-color: var(--fondo); color: var(--fondo); }
-.hero__cifras { display: flex; flex-wrap: wrap; gap: 1.75rem; margin: 2.25rem 0 0; padding: 1.1rem 0 0; border-top: 1px solid rgba(201,204,230,.25); }
+
+.hero__cifras {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  gap: 1rem;
+  margin: 2.25rem 0 0;
+  padding: 1.1rem 0 0;
+  border-top: 1px solid rgba(201,204,230,.25);
+}
+
 .hero__cifras div { display: flex; flex-direction: column-reverse; }
 .hero__cifras dt { color: #C9CCE6; font-size: .95rem; }
 .hero__cifras dd { margin: 0; font: 800 2rem/1.1 var(--serif); color: var(--qolle); }
