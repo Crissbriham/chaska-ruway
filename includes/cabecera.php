@@ -40,12 +40,121 @@ if ($hero) {   // cifras reales para la portada
 <header class="cabecera">
   <div class="envoltura">
 
-    <a class="marca" href="<?= $es_vendedor ? 'vendedor_panel.php' : 'index.php' ?>">
+<a class="marca" href="index.php">
       <span class="marca__lucero" aria-hidden="true"></span>
       Chaska Ruway
     </a>
 
-    <nav class="menu" aria-label="Principal">
+<nav class="menu" aria-label="Principal">
+
+    <?php if ($es_vendedor): ?>
+
+        <!-- NAVEGACIÓN DEL VENDEDOR -->
+
+        <a href="index.php#catalogo"
+           <?= $pagina === 'catalogo' ? 'aria-current="page"' : '' ?>>
+            Catálogo
+        </a>
+
+        <a href="vendedor_panel.php"
+           <?= $pagina === 'v_pedidos' ? 'aria-current="page"' : '' ?>>
+            Pedidos
+        </a>
+
+        <a href="vendedor_productos.php"
+           <?= in_array($pagina, ['v_productos', 'v_producto'], true) ? 'aria-current="page"' : '' ?>>
+            Mis productos
+        </a>
+
+        <details class="menu-cuenta">
+            <summary>
+                <?= e($_SESSION['taller'] ?? 'Mi taller') ?>
+                <span class="flecha">▾</span>
+            </summary>
+
+            <div class="menu-desplegable">
+
+                <a href="index.php#catalogo">
+                    Ver mi tienda
+                </a>
+
+                <a href="cuenta.php"
+                   <?= $pagina === 'cuenta' ? 'aria-current="page"' : '' ?>>
+                    Mi cuenta
+                </a>
+
+                <a href="vendedor_logout.php" class="salir">
+                    Cerrar sesión
+                </a>
+
+            </div>
+        </details>
+
+    <?php elseif ($idc): ?>
+
+        <!-- NAVEGACIÓN DEL COMPRADOR -->
+
+        <a href="index.php#catalogo"
+           <?= $pagina === 'catalogo' ? 'aria-current="page"' : '' ?>>
+            Catálogo
+        </a>
+
+        <a class="carrito-enlace" href="carrito.php"
+           <?= in_array($pagina, ['carrito', 'pagar'], true) ? 'aria-current="page"' : '' ?>>
+            Carrito
+            <span class="contador"><?= $num_carrito ?></span>
+        </a>
+
+        <details class="menu-cuenta">
+            <summary>
+                Hola, <?= e($_SESSION['nombre'] ?? 'Comprador') ?>
+                <span class="flecha">▾</span>
+            </summary>
+
+            <div class="menu-desplegable">
+
+                <a href="cuenta.php"
+                   <?= $pagina === 'cuenta' ? 'aria-current="page"' : '' ?>>
+                    Mi cuenta
+                </a>
+
+                <a href="pedidos.php">
+                    Mis pedidos
+                </a>
+
+                <a href="favoritos.php">
+                    Favoritos
+                </a>
+
+                <a href="logout.php" class="salir">
+                    Cerrar sesión
+                </a>
+
+            </div>
+        </details>
+
+    <?php else: ?>
+
+        <!-- NAVEGACIÓN DEL VISITANTE -->
+
+        <a href="index.php#catalogo"
+           <?= $pagina === 'catalogo' ? 'aria-current="page"' : '' ?>>
+            Catálogo
+        </a>
+
+        <a href="login.php"
+           <?= $pagina === 'login' ? 'aria-current="page"' : '' ?>>
+            Iniciar sesión
+        </a>
+
+        <a class="boton" href="registro.php">
+            Crear cuenta
+        </a>
+
+    <?php endif; ?>
+
+</nav>
+
 
       <?php if ($es_vendedor): ?>
 
