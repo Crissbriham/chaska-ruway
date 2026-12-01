@@ -736,6 +736,7 @@ input[readonly] { background: var(--fondo); color: var(--suave); }
 /* ---------- Panel de mi cuenta ---------- */
 
 .cuenta-panel {
+    width: 100%;
     max-width: 900px;
     margin: 2rem auto;
     display: grid;
