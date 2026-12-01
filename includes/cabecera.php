@@ -92,10 +92,6 @@ if ($hero) {
 
                     <div class="menu-desplegable">
 
-                        <a href="index.php#catalogo">
-                            Ver mi tienda
-                        </a>
-
                         <a href="cuenta.php"
                            <?= $pagina === 'cuenta' ? 'aria-current="page"' : '' ?>>
                             Mi cuenta
