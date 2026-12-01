@@ -290,9 +290,11 @@ if ($accion === 'like_respuesta') {
     terminar(likeRespuesta($id_resena, $id_respuesta, $ident['clave']));
 }
 
-/* ---------- Eliminar ---------- */
 if ($accion === 'eliminar_resena') {
-    if (!$mia) fallo('Solo quien escribió la reseña puede eliminarla.', 403);
+    if (!$mia && !$dueno) {
+        fallo('Solo quien escribió la reseña o el taller dueño del producto puede eliminarla.', 403);
+    }
+
     terminar(eliminarResena($id_resena));
 }
 
