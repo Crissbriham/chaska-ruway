@@ -40,3 +40,70 @@ function cambiarClaveCuenta($rol, $id, $clave_nueva) {
         ejecutar("UPDATE Compradores SET password_hash = ? WHERE id_comprador = ?", "si", $hash, $id);
     }
 }
+
+
+function usernameExiste($rol, $username, $id) {
+    if ($rol === 'vendedor') {
+        return fila(
+            "SELECT id_vendedor FROM Vendedores
+             WHERE username = ? AND id_vendedor <> ?",
+            "si",
+            $username,
+            $id
+        );
+    }
+
+    return fila(
+        "SELECT id_comprador FROM Compradores
+         WHERE username = ? AND id_comprador <> ?",
+        "si",
+        $username,
+        $id
+    );
+}
+
+function emailExiste($rol, $email, $id) {
+    if ($rol === 'vendedor') {
+        return fila(
+            "SELECT id_vendedor FROM Vendedores
+             WHERE email = ? AND id_vendedor <> ?",
+            "si",
+            $email,
+            $id
+        );
+    }
+
+    return fila(
+        "SELECT id_comprador FROM Compradores
+         WHERE email = ? AND id_comprador <> ?",
+        "si",
+        $email,
+        $id
+    );
+}
+
+function actualizarAccesoCuenta($rol, $id, $username, $email) {
+    if ($rol === 'vendedor') {
+        ejecutar(
+            "UPDATE Vendedores
+             SET username = ?, email = ?
+             WHERE id_vendedor = ?",
+            "ssi",
+            $username,
+            $email,
+            $id
+        );
+    } else {
+        ejecutar(
+            "UPDATE Compradores
+             SET username = ?, email = ?
+             WHERE id_comprador = ?",
+            "ssi",
+            $username,
+            $email,
+            $id
+        );
+    }
+}
+
+echo "SE CARGO EL MODELO DE CUENTA";
