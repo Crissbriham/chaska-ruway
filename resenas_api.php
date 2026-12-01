@@ -221,15 +221,17 @@ if ($accion === 'crear') {
     if ($coment === '') fallo('Escribe un comentario.');
     if (largo($coment) > MAX_COMENTARIO_RESENA) fallo('El comentario es demasiado largo (máximo ' . MAX_COMENTARIO_RESENA . ' caracteres).');
 
-    $pedido = pedidoDeCompra($ident['id'], $idp);
-    if (!$pedido) fallo('Solo puedes reseñar productos que hayas comprado.', 403);
-    if (resenaDeComprador($lista['resenas'], $ident['id'])) fallo('Ya publicaste una reseña de este producto.', 409);
+$pedido = null;
+
+if (resenaDeComprador($lista['resenas'], $ident['id'])) {
+    fallo('Ya publicaste una reseña de este producto.', 409);
+}
 
     terminar(crearResena([
         'id_producto'       => $idp,
         'id_comprador'      => $ident['id'],
-        'id_pedido'         => $pedido,
-'perfil_comprador'  => ['username' => $ident['username'], 'etiqueta' => 'Comprador verificado'],
+'id_pedido'       => null,
+'perfil_comprador'  => ['username' => $ident['username'], 'etiqueta' => 'Comprador'],
         'titulo'            => $titulo,
         'comentario'        => $coment,
         'puntuacion'        => $punt,
