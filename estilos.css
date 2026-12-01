@@ -584,19 +584,16 @@ input[readonly] { background: var(--fondo); color: var(--suave); }
 .menu-cuenta .menu-desplegable {
   display: none;
 }
-
 .menu-cuenta:hover .menu-desplegable,
-.menu-cuenta:focus-within .menu-desplegable,
 .menu-cuenta[open] .menu-desplegable {
   display: block;
 }
 
-/* Contenedor desplegable */
 .menu-cuenta .menu-desplegable {
   position: absolute;
   top: 100%;
-  right: 0;
-  left: auto;
+  left: 0;
+  right: auto;
   min-width: 190px;
   padding: .4rem;
   background: var(--blanco);
