@@ -519,3 +519,100 @@ form.es-vendedor .solo-vendedor { display: block; }
 .fila-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
 input[readonly] { background: var(--fondo); color: var(--suave); }
 @media (max-width: 560px) { .fila-campos { grid-template-columns: 1fr; } }
+
+
+
+/* =========================================
+   MENÚ DESPLEGABLE DE CUENTAS
+   ========================================= */
+
+.menu-cuenta {
+  position: relative;
+  margin-left: .25rem;
+}
+
+/* Nombre del usuario o taller */
+.menu-cuenta summary {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .55rem .8rem;
+  border-radius: 4px;
+  color: var(--noche);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.menu-cuenta summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-cuenta summary:hover {
+  background: var(--fondo);
+  color: var(--cochinilla);
+}
+
+.menu-cuenta .flecha {
+  font-size: .85rem;
+  transition: transform .2s ease;
+}
+
+.menu-cuenta[open] .flecha {
+  transform: rotate(180deg);
+}
+
+/* Contenedor desplegable */
+.menu-desplegable {
+  position: absolute;
+  top: calc(100% + .45rem);
+  right: 0;
+  min-width: 190px;
+  padding: .4rem;
+  background: var(--blanco);
+  border: 1px solid var(--linea);
+  border-radius: 6px;
+  box-shadow: 0 10px 25px rgba(23,29,69,.14);
+  z-index: 30;
+}
+
+/* Opciones del desplegable */
+.menu .menu-desplegable a {
+  display: block;
+  padding: .65rem .85rem;
+  border-radius: 4px;
+  color: var(--texto);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.menu .menu-desplegable a:hover {
+  background: var(--fondo);
+  color: var(--cochinilla);
+}
+
+/* Separación para cerrar sesión */
+.menu .menu-desplegable .salir {
+  margin-top: .35rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--linea);
+  color: var(--cochinilla);
+}
+
+.menu .menu-desplegable .salir:hover {
+  background: #F8E6EC;
+  color: var(--cochinilla-osc);
+}
+
+/* Adaptación para móviles */
+@media (max-width: 760px) {
+  .menu-cuenta {
+    margin-left: 0;
+  }
+
+  .menu-desplegable {
+    right: auto;
+    left: 0;
+  }
+}

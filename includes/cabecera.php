@@ -36,36 +36,109 @@ if ($hero) {   // cifras reales para la portada
 </head>
 <body>
 
+
 <header class="cabecera">
   <div class="envoltura">
-    <a class="marca" href="<?= $es_vendedor ? 'vendedor_panel.php' : 'index.php' ?>"><span class="marca__lucero" aria-hidden="true"></span>Chaska Ruway</a>
+
+    <a class="marca" href="<?= $es_vendedor ? 'vendedor_panel.php' : 'index.php' ?>">
+      <span class="marca__lucero" aria-hidden="true"></span>
+      Chaska Ruway
+    </a>
+
     <nav class="menu" aria-label="Principal">
+
       <?php if ($es_vendedor): ?>
-        <a href="vendedor_panel.php" <?= $pagina === 'v_pedidos' ? 'aria-current="page"' : '' ?>>Pedidos</a>
-        <a href="vendedor_productos.php" <?= in_array($pagina, ['v_productos', 'v_producto'], true) ? 'aria-current="page"' : '' ?>>Mis productos</a>
-        <a href="index.php#catalogo" <?= $pagina === 'catalogo' ? 'aria-current="page"' : '' ?>>Ver la tienda</a>
-        <a href="cuenta.php" <?= $pagina === 'cuenta' ? 'aria-current="page"' : '' ?>>Mi cuenta</a>
-        <span class="saludo"><?= e($_SESSION['taller']) ?></span>
-        <a href="logout.php">Salir</a>
-      <?php else: ?>
-      <a href="index.php#catalogo" <?= $pagina === 'catalogo' ? 'aria-current="page"' : '' ?>>Catálogo</a>
-      <?php if ($idc): ?>
-        <a href="favoritos.php" <?= $pagina === 'favoritos' ? 'aria-current="page"' : '' ?>>Favoritos</a>
-        <a href="pedidos.php" <?= $pagina === 'pedidos' ? 'aria-current="page"' : '' ?>>Mis pedidos</a>
-        <a class="carrito-enlace" href="carrito.php" <?= in_array($pagina, ['carrito', 'pagar'], true) ? 'aria-current="page"' : '' ?>>
-          Carrito <span class="contador"><?= $num_carrito ?><span class="sr"> productos</span></span>
+
+        <!-- NAVEGACIÓN DEL VENDEDOR -->
+
+        <a href="vendedor_panel.php"
+           <?= $pagina === 'v_pedidos' ? 'aria-current="page"' : '' ?>>
+          Pedidos
         </a>
-        <a href="cuenta.php" <?= $pagina === 'cuenta' ? 'aria-current="page"' : '' ?>>Mi cuenta</a>
-        <span class="saludo">Hola, <?= e($_SESSION['nombre']) ?></span>
-        <a href="logout.php">Salir</a>
+
+        <a href="vendedor_productos.php"
+           <?= in_array($pagina, ['v_productos', 'v_producto'], true) ? 'aria-current="page"' : '' ?>>
+          Mis productos
+        </a>
+
+        <a href="index.php#catalogo">Ver la tienda</a>
+
+        <details class="menu-cuenta">
+          <summary>
+            <?= e($_SESSION['taller'] ?? 'Mi taller') ?>
+            <span class="flecha">▾</span>
+          </summary>
+
+          <div class="menu-desplegable">
+            <a href="cuenta.php"
+               <?= $pagina === 'cuenta' ? 'aria-current="page"' : '' ?>>
+              Mi cuenta
+            </a>
+
+            <a href="vendedor_logout.php" class="salir">
+              Cerrar sesión
+            </a>
+          </div>
+        </details>
+
+      <?php elseif ($idc): ?>
+
+        <!-- NAVEGACIÓN DEL COMPRADOR -->
+
+        <a href="index.php#catalogo"
+           <?= $pagina === 'catalogo' ? 'aria-current="page"' : '' ?>>
+          Catálogo
+        </a>
+
+        <a class="carrito-enlace" href="carrito.php"
+           <?= in_array($pagina, ['carrito', 'pagar'], true) ? 'aria-current="page"' : '' ?>>
+          Carrito
+          <span class="contador"><?= $num_carrito ?></span>
+        </a>
+
+        <details class="menu-cuenta">
+          <summary>
+            Hola, <?= e($_SESSION['nombre'] ?? 'Comprador') ?>
+            <span class="flecha">▾</span>
+          </summary>
+
+          <div class="menu-desplegable">
+            <a href="cuenta.php">Mi cuenta</a>
+
+            <a href="pedidos.php">Mis pedidos</a>
+
+            <a href="favoritos.php">Favoritos</a>
+
+            <a href="logout.php" class="salir">
+              Cerrar sesión
+            </a>
+          </div>
+        </details>
+
       <?php else: ?>
-        <a href="login.php" <?= $pagina === 'login' ? 'aria-current="page"' : '' ?>>Iniciar sesión</a>
-        <a class="boton" href="registro.php">Crear cuenta</a>
+
+        <!-- NAVEGACIÓN DEL VISITANTE -->
+
+        <a href="index.php#catalogo"
+           <?= $pagina === 'catalogo' ? 'aria-current="page"' : '' ?>>
+          Catálogo
+        </a>
+
+        <a href="login.php"
+           <?= $pagina === 'login' ? 'aria-current="page"' : '' ?>>
+          Iniciar sesión
+        </a>
+
+        <a class="boton" href="registro.php">
+          Crear cuenta
+        </a>
+
       <?php endif; ?>
-      <?php endif; ?>
+
     </nav>
   </div>
 </header>
+
 
 <?php if ($hero): ?>
 <section class="hero">
