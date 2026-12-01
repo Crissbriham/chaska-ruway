@@ -737,8 +737,8 @@ input[readonly] { background: var(--fondo); color: var(--suave); }
 
 .cuenta-panel {
     width: 100%;
-    max-width: 900px;
-    margin: 2rem auto;
+    max-width: none;
+    margin: 2rem 0;
     display: grid;
     grid-template-columns: 1fr;
     gap: 1.5rem;
