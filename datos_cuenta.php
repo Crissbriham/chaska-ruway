@@ -1,17 +1,8 @@
+
 <?php
 require_once __DIR__ . '/includes/helpers.php';
+require_once __DIR__ . '/modelo/cuenta.php';
 
-$archivo = __DIR__ . '/modelo/cuenta.php';
-
-var_dump($archivo);
-var_dump(file_exists($archivo));
-
-require_once $archivo;
-
-var_dump(function_exists('usernameExiste'));
-exit;
-var_dump(function_exists('usernameExiste'));
-exit;
 $rol = vendedorActual() ? 'vendedor' : (compradorActual() ? 'comprador' : null);
 
 if (!$rol) {

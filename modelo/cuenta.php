@@ -106,4 +106,3 @@ function actualizarAccesoCuenta($rol, $id, $username, $email) {
     }
 }
 
-echo "SE CARGO EL MODELO DE CUENTA";
