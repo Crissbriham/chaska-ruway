@@ -30,7 +30,7 @@ include 'includes/cabecera.php';
 <div class="cuenta dos-columnas">
 
     <section class="caja">
-        <h2>Información de la cuenta</h2>
+        <h2>Mis datos</h2>
 
         <div class="campo">
             <label>Nombre</label>
