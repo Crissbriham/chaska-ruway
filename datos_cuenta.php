@@ -1,7 +1,8 @@
 <?php
 require_once 'includes/helpers.php';
 require_once 'modelo/cuenta.php';
-
+var_dump(function_exists('usernameExiste'));
+exit;
 $rol = vendedorActual() ? 'vendedor' : (compradorActual() ? 'comprador' : null);
 
 if (!$rol) {
