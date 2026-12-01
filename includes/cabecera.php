@@ -249,6 +249,3 @@ if ($hero) {
         </div>
 
     <?php endif; ?>
-</main>
-</body>
-</html>
