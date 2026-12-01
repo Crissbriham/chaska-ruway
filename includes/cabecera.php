@@ -15,7 +15,9 @@ $titulo_pagina = $titulo_pagina ?? 'Chaska Ruway | Artesanía peruana';
 $pagina = $pagina ?? '';
 $hero = $hero ?? false;
 if ($hero) {   // cifras reales para la portada
-    $cifras_hero = fila("SELECT (SELECT COUNT(DISTINCT v.departamento) FROM Vendedores v JOIN Productos p ON p.id_vendedor = v.id_vendedor WHERE p.visible = 1) AS regiones");
+    $cifras_hero = fila("SELECT (SELECT COUNT(*) FROM Productos WHERE stock > 0 AND visible = 1) AS piezas,
+                                (SELECT COUNT(DISTINCT id_vendedor) FROM Productos WHERE visible = 1) AS talleres,
+                                (SELECT COUNT(DISTINCT v.departamento) FROM Vendedores v JOIN Productos p ON p.id_vendedor = v.id_vendedor WHERE p.visible = 1) AS regiones");
 }
 ?>
 <!doctype html>
@@ -42,6 +44,7 @@ if ($hero) {   // cifras reales para la portada
         <a href="vendedor_panel.php" <?= $pagina === 'v_pedidos' ? 'aria-current="page"' : '' ?>>Pedidos</a>
         <a href="vendedor_productos.php" <?= in_array($pagina, ['v_productos', 'v_producto'], true) ? 'aria-current="page"' : '' ?>>Mis productos</a>
         <a href="index.php#catalogo" <?= $pagina === 'catalogo' ? 'aria-current="page"' : '' ?>>Ver la tienda</a>
+        <a href="cuenta.php" <?= $pagina === 'cuenta' ? 'aria-current="page"' : '' ?>>Mi cuenta</a>
         <span class="saludo"><?= e($_SESSION['taller']) ?></span>
         <a href="logout.php">Salir</a>
       <?php else: ?>
@@ -52,6 +55,7 @@ if ($hero) {   // cifras reales para la portada
         <a class="carrito-enlace" href="carrito.php" <?= in_array($pagina, ['carrito', 'pagar'], true) ? 'aria-current="page"' : '' ?>>
           Carrito <span class="contador"><?= $num_carrito ?><span class="sr"> productos</span></span>
         </a>
+        <a href="cuenta.php" <?= $pagina === 'cuenta' ? 'aria-current="page"' : '' ?>>Mi cuenta</a>
         <span class="saludo">Hola, <?= e($_SESSION['nombre']) ?></span>
         <a href="logout.php">Salir</a>
       <?php else: ?>
@@ -77,6 +81,8 @@ if ($hero) {   // cifras reales para la portada
         <?php endif; ?>
       </div>
       <dl class="hero__cifras">
+        <div><dt>piezas disponibles</dt><dd><?= (int)$cifras_hero['piezas'] ?></dd></div>
+        <div><dt>talleres artesanos</dt><dd><?= (int)$cifras_hero['talleres'] ?></dd></div>
         <div><dt>regiones del Perú</dt><dd><?= (int)$cifras_hero['regiones'] ?></dd></div>
       </dl>
     </div>

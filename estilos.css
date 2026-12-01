@@ -513,3 +513,9 @@ form.es-vendedor .solo-vendedor { display: block; }
 @media (max-width: 560px) {
   .rd-hijos { margin-left: .2rem; padding-left: .7rem; }
 }
+
+/* ---------- Mi cuenta ---------- */
+.cuenta h2 { font-size: 1.4rem; }
+.fila-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+input[readonly] { background: var(--fondo); color: var(--suave); }
+@media (max-width: 560px) { .fila-campos { grid-template-columns: 1fr; } }
