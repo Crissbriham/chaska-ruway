@@ -64,7 +64,7 @@ include 'includes/cabecera.php';
         <div class="campo">
             <h3>Datos de acceso</h3>
             <p class="ayuda">Cambia tu nombre de usuario y correo electrónico.</p>
-            <a href="datos-cuenta.php" class="boton">Editar datos de acceso</a>
+            <a href="datos_cuenta.php" class="boton">Editar datos de acceso</a>
         </div>
 
         <div class="campo">
