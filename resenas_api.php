@@ -228,9 +228,7 @@ if ($accion === 'crear') {
 
 $pedido = null;
 
-if (resenaDeComprador($lista['resenas'], $ident['id'])) {
-    fallo('Ya publicaste una reseña de este producto.', 409);
-}
+
 
     terminar(crearResena([
         'id_producto'       => $idp,
