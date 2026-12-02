@@ -99,46 +99,26 @@ function promedioResenas($resenas) {
 }
 
 /* Promedio y número de reseñas de varios productos (para las tarjetas del catálogo).
-   Pide a la API las reseñas de cada producto AL MISMO TIEMPO (curl_multi), así la página no se pone lenta.
-   Si la API no responde, esos productos quedan como "Sin reseñas aún". Devuelve [id => ['promedio', 'num']] */
+   La API devuelve todas las reseñas en una sola llamada; aquí se agrupan por producto.
+   Si la API no responde, los productos quedan como "Sin reseñas aún". Devuelve [id => ['promedio', 'num']] */
 function valoracionesDeProductos(array $ids) {
-    $ids = array_values(array_unique(array_map('intval', $ids)));
-    if (!$ids || !function_exists('curl_multi_init')) return [];
+    $ids = array_flip(array_map('intval', $ids));
+    if (!$ids) return [];
+    $r = apiResenas('GET');
+    if (!$r['ok'] || !is_array($r['datos'])) return [];
+    $todas = $r['datos']['datos'] ?? $r['datos'];
+    if (!is_array($todas)) return [];
 
-    $multi = curl_multi_init();
-    $hilos = [];
-    foreach ($ids as $id) {
-        $ch = curl_init(rtrim(API_RESENAS_URL, '/') . '?' . http_build_query(['id_producto' => $id]));
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 2,
-            CURLOPT_TIMEOUT        => 4,
-            CURLOPT_HTTPHEADER     => ['Accept: application/json', 'X-API-Key: ' . API_RESENAS_KEY],
-        ]);
-        curl_multi_add_handle($multi, $ch);
-        $hilos[$id] = $ch;
+    $porProducto = [];
+    foreach ($todas as $x) {
+        if (!is_array($x) || ($x['estado_moderacion'] ?? 'Aprobado') !== 'Aprobado') continue;
+        $id = (int)($x['id_producto'] ?? 0);
+        if (isset($ids[$id])) $porProducto[$id][] = $x;
     }
-    do {
-        $estado = curl_multi_exec($multi, $activos);
-        if ($activos) curl_multi_select($multi, 0.5);
-    } while ($activos && $estado === CURLM_OK);
-
     $resultado = [];
-    foreach ($hilos as $id => $ch) {
-        $codigo = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        $datos = json_decode((string)curl_multi_getcontent($ch), true);
-        curl_multi_remove_handle($multi, $ch);
-        curl_close($ch);
-        if ($codigo < 200 || $codigo >= 300 || !is_array($datos)) continue;
-
-        $todas = $datos['datos'] ?? $datos;
-        if (!is_array($todas)) continue;
-        $propias = array_filter($todas, function ($x) use ($id) {
-            return is_array($x) && (int)($x['id_producto'] ?? 0) === $id;
-        });
-        $resultado[$id] = ['promedio' => promedioResenas($propias), 'num' => count($propias)];
+    foreach ($porProducto as $id => $lista) {
+        $resultado[$id] = ['promedio' => promedioResenas($lista), 'num' => count($lista)];
     }
-    curl_multi_close($multi);
     return $resultado;
 }
 
@@ -163,28 +143,105 @@ function eliminarResena($id_resena) {
     return apiResenas('DELETE', '/' . rawurlencode($id_resena));
 }
 
-function likeResena($id_resena, $usuario) {
-    return apiResenas('POST', '/' . rawurlencode($id_resena) . '/like', ['usuario' => $usuario]);
-}
-
-function agregarRespuesta($id_resena, $respuesta) {
-    return apiResenas('POST', '/' . rawurlencode($id_resena) . '/respuestas', $respuesta);
-}
+/* ---------- Respuestas, ediciones y reacciones ----------
+   La API (server.js) solo tiene GET, POST, PUT y DELETE sobre la reseña completa.
+   Por eso aquí se toma la reseña, se cambia lo necesario y se guarda con PUT. */
+/* Cambia campos de una reseña (PUT /api/resenas/:id hace $set) */
 function actualizarResena($id_resena, $cambios) {
     return apiResenas('PUT', '/' . rawurlencode($id_resena), $cambios);
 }
 
-function actualizarRespuesta($id_resena, $id_respuesta, $comentario) {
-    return apiResenas(
-        'PUT',
-        '/' . rawurlencode($id_resena) . '/respuestas/' . rawurlencode($id_respuesta),
-        ['comentario' => $comentario]
-    );
+const REACCIONES = ['me_gusta', 'me_encanta', 'me_divierte', 'me_asombra', 'me_entristece', 'me_enoja'];
+
+function ahoraISO() { return gmdate('Y-m-d\TH:i:s\Z'); }
+
+function hilosDe($resena) {
+    return array_values(array_filter(is_array($resena['hilos_respuesta'] ?? null) ? $resena['hilos_respuesta'] : [], 'is_array'));
 }
-function eliminarRespuesta($id_resena, $id_respuesta) {
-    return apiResenas('DELETE', '/' . rawurlencode($id_resena) . '/respuestas/' . rawurlencode($id_respuesta));
+function guardarHilos($id_resena, $hilos) {
+    return actualizarResena($id_resena, ['hilos_respuesta' => array_values($hilos)]);
 }
 
-function likeRespuesta($id_resena, $id_respuesta, $usuario) {
-    return apiResenas('POST', '/' . rawurlencode($id_resena) . '/respuestas/' . rawurlencode($id_respuesta) . '/like', ['usuario' => $usuario]);
+function agregarRespuesta($resena, $respuesta) {
+    $hilos = hilosDe($resena);
+    $hilos[] = $respuesta + [
+        'id_respuesta' => 'r' . bin2hex(random_bytes(6)),
+        'fecha'        => ahoraISO(),
+        'likes'        => 0,
+        'likes_por'    => [],
+        'reacciones'   => [],
+    ];
+    return guardarHilos($resena['_id'], $hilos);
+}
+
+function actualizarRespuesta($resena, $id_respuesta, $comentario) {
+    $hilos = hilosDe($resena);
+    foreach ($hilos as &$h) {
+        if ((string)($h['id_respuesta'] ?? '') === $id_respuesta) {
+            $h['comentario'] = $comentario;
+            $h['editado'] = ahoraISO();
+        }
+    }
+    unset($h);
+    return guardarHilos($resena['_id'], $hilos);
+}
+
+/* Borra varias respuestas de una vez (una respuesta y todas las que cuelgan de ella) */
+function eliminarRespuestas($resena, array $ids) {
+    $hilos = array_filter(hilosDe($resena), function ($h) use ($ids) {
+        return !in_array((string)($h['id_respuesta'] ?? ''), $ids, true);
+    });
+    return guardarHilos($resena['_id'], $hilos);
+}
+
+/* Reacciones guardadas como [{usuario, tipo}]. Los "me gusta" antiguos (likes_por) cuentan como me_gusta. */
+function reaccionesDe($doc) {
+    if (is_array($doc['reacciones'] ?? null)) {
+        $lista = [];
+        foreach ($doc['reacciones'] as $x) {
+            if (is_array($x) && is_string($x['usuario'] ?? null) && in_array($x['tipo'] ?? '', REACCIONES, true)) {
+                $lista[] = ['usuario' => $x['usuario'], 'tipo' => $x['tipo']];
+            }
+        }
+        return $lista;
+    }
+    $lista = [];
+    foreach (is_array($doc['likes_por'] ?? null) ? $doc['likes_por'] : [] as $u) {
+        if (is_string($u)) $lista[] = ['usuario' => $u, 'tipo' => 'me_gusta'];
+    }
+    return $lista;
+}
+
+function reaccionDe($doc, $usuario) {
+    foreach (reaccionesDe($doc) as $x) if ($x['usuario'] === $usuario) return $x['tipo'];
+    return null;
+}
+
+/* Pone (o quita, si $tipo es '') la reacción de un usuario. Devuelve los campos a guardar.
+   likes y likes_por se mantienen para que lo antiguo siga funcionando. */
+function camposConReaccion($doc, $usuario, $tipo) {
+    $lista = array_values(array_filter(reaccionesDe($doc), function ($x) use ($usuario) { return $x['usuario'] !== $usuario; }));
+    if ($tipo !== '') $lista[] = ['usuario' => $usuario, 'tipo' => $tipo];
+    return ['reacciones' => $lista, 'likes' => count($lista), 'likes_por' => array_column($lista, 'usuario')];
+}
+
+function reaccionarResena($resena, $usuario, $tipo) {
+    return actualizarResena($resena['_id'], camposConReaccion($resena, $usuario, $tipo));
+}
+
+function reaccionarRespuesta($resena, $id_respuesta, $usuario, $tipo) {
+    $hilos = hilosDe($resena);
+    foreach ($hilos as &$h) {
+        if ((string)($h['id_respuesta'] ?? '') === $id_respuesta) $h = array_merge($h, camposConReaccion($h, $usuario, $tipo));
+    }
+    unset($h);
+    return guardarHilos($resena['_id'], $hilos);
+}
+
+/* Resumen para mostrar: total, cuántas de cada tipo y las 3 más usadas */
+function resumenReacciones($doc) {
+    $conteo = [];
+    foreach (reaccionesDe($doc) as $x) $conteo[$x['tipo']] = ($conteo[$x['tipo']] ?? 0) + 1;
+    arsort($conteo);
+    return ['total' => array_sum($conteo), 'conteo' => (object)$conteo, 'top' => array_slice(array_keys($conteo), 0, 3)];
 }
