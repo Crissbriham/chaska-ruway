@@ -5,7 +5,8 @@
 
    GET  resenas_api.php?id_producto=15
    POST resenas_api.php   cuerpo JSON: {"accion": "...", "id_producto": 15, ...}
-        acciones: crear, responder, like_resena, like_respuesta, eliminar_resena, eliminar_respuesta */
+        acciones: crear, responder, editar_resena, editar_respuesta, reaccionar,
+                  like_resena, like_respuesta, eliminar_resena, eliminar_respuesta */
 require_once 'includes/helpers.php';
 require_once 'modelo/productos.php';
 require_once 'modelo/resenas.php';
@@ -114,11 +115,15 @@ function prepararRespuesta($h, $ident, $dueno) {
         'fecha'        => $h['fecha'] ?? null,
         'likes'        => (int)($h['likes'] ?? 0),
         'dio_like'     => $ident ? in_array($ident['clave'], $likesPor, true) : false,
+        'reacciones'   => resumenReacciones($h),
+        'mi_reaccion'  => $ident ? reaccionDe($h, $ident['clave']) : null,
+        'editado'      => !empty($h['editado']),
         'responde_a'   => $a ? ['id_respuesta' => (string)($a['id_respuesta'] ?? ''), 'username' => (string)($a['username'] ?? '')] : null,
 'permisos' => [
     'eliminar' => (bool)($dueno || $mia),
     'editar' => (bool)$mia,
-    'dar_like' => (bool)($ident && !$mia)
+    'dar_like' => (bool)($ident && !$mia),
+    'reaccionar' => (bool)($ident && !$mia)
 ],
 ];
 }
@@ -143,12 +148,16 @@ function prepararResena($r, $ident, $dueno) {
         'multimedia'        => is_array($r['multimedia'] ?? null) ? $r['multimedia'] : [],
         'likes'             => (int)($r['likes'] ?? 0),
         'dio_like'          => $ident ? in_array($ident['clave'], $likesPor, true) : false,
+        'reacciones'        => resumenReacciones($r),
+        'mi_reaccion'       => $ident ? reaccionDe($r, $ident['clave']) : null,
+        'editado'           => !empty($r['editado']),
         'respuestas'        => $hilos,
         'total_respuestas'  => count($hilos),
 'permisos' => [
     'eliminar' => (bool)($mia || $dueno),
     'editar' => (bool)$mia,
     'dar_like' => (bool)($ident && !$mia),
+    'reaccionar' => (bool)($ident && !$mia),
     'responder' => (bool)$ident
 ],
     ];
@@ -269,7 +278,8 @@ if ($accion === 'editar_resena') {
 
     terminar(actualizarResena($id_resena, [
         'titulo' => $titulo,
-        'comentario' => $coment
+        'comentario' => $coment,
+        'editado' => ahoraISO()
     ]));
 }
 
@@ -288,7 +298,7 @@ if ($accion === 'editar_respuesta') {
         fallo('La respuesta es demasiado larga (máximo ' . MAX_COMENTARIO_RESPUESTA . ' caracteres).');
     }
 
-    terminar(actualizarRespuesta($id_resena, $id_respuesta, $coment));
+    terminar(actualizarRespuesta($resena, $id_respuesta, $coment));
 }
 
 /* ---------- Responder (a la reseña o a otra respuesta) ---------- */
@@ -307,7 +317,7 @@ if ($accion === 'responder') {
         $responde_a = ['id_respuesta' => (string)$destino['id_respuesta'], 'username' => (string)($destino['username'] ?? '')];
     }
 
-    terminar(agregarRespuesta($id_resena, [
+    terminar(agregarRespuesta($resena, [
         'id_usuario'  => $ident['clave'],
         'username'    => $ident['username'],
         'rol_usuario' => $ident['rol'],
@@ -316,15 +326,31 @@ if ($accion === 'responder') {
     ]));
 }
 
-/* ---------- Likes (uno por persona; repetir lo quita) ---------- */
-if ($accion === 'like_resena') {
-    terminar(likeResena($id_resena, $ident['clave']));
-}
+/* ---------- Reacciones (una por persona; se puede cambiar o quitar) ----------
+   reaccionar: tipo = me_gusta | me_encanta | me_divierte | me_asombra | me_entristece | me_enoja, o '' para quitarla.
+   like_resena / like_respuesta: botón rápido, pone "me gusta" o quita la reacción que haya. */
+if (in_array($accion, ['reaccionar', 'like_resena', 'like_respuesta'], true)) {
+    if ($accion === 'like_respuesta' && $id_respuesta === '') fallo('Respuesta no válida.');
+    $resp = null;
+    if ($id_respuesta !== '') {
+        $resp = buscarRespuesta($resena, $id_respuesta);
+        if (!$resp) fallo('La respuesta no existe.', 404);
+        $propia = (string)($resp['id_usuario'] ?? '') === $ident['clave'];
+    } else {
+        $propia = $mia;
+    }
+    if ($propia) fallo('No puedes reaccionar a lo que tú escribiste.', 403);
 
-if ($accion === 'like_respuesta') {
-    $resp = $id_respuesta !== '' ? buscarRespuesta($resena, $id_respuesta) : null;
-    if (!$resp) fallo('La respuesta no existe.', 404);
-    terminar(likeRespuesta($id_resena, $id_respuesta, $ident['clave']));
+    $actual = reaccionDe($resp ?? $resena, $ident['clave']);
+    if ($accion === 'reaccionar') {
+        $tipo = limpiar($in['tipo'] ?? '');
+        if ($tipo !== '' && !in_array($tipo, REACCIONES, true)) fallo('Reacción no válida.');
+    } else {
+        $tipo = $actual ? '' : 'me_gusta';
+    }
+    terminar($resp
+        ? reaccionarRespuesta($resena, $id_respuesta, $ident['clave'], $tipo)
+        : reaccionarResena($resena, $ident['clave'], $tipo));
 }
 
 if ($accion === 'eliminar_resena') {
@@ -342,11 +368,7 @@ if ($accion === 'eliminar_respuesta') {
     if (!$autor && !$dueno) fallo('No tienes permiso para eliminar esta respuesta.', 403);
 
     // Se elimina el comentario junto con todas sus respuestas anidadas
-    foreach (idsConDescendientes($resena, $id_respuesta) as $id) {
-        $r = eliminarRespuesta($id_resena, $id);
-        if (!$r['ok'] && $r['codigo'] !== 404) terminar($r);
-    }
-    salida(['ok' => true]);
+    terminar(eliminarRespuestas($resena, idsConDescendientes($resena, $id_respuesta)));
 }
 
 fallo('Acción no reconocida.');
