@@ -122,8 +122,8 @@ function prepararRespuesta($h, $ident, $dueno) {
 'permisos' => [
     'eliminar' => (bool)($dueno || $mia),
     'editar' => (bool)$mia,
-    'dar_like' => (bool)($ident && !$mia),
-    'reaccionar' => (bool)($ident && !$mia)
+    'dar_like' => (bool)$ident,
+    'reaccionar' => (bool)$ident
 ],
 ];
 }
@@ -156,8 +156,8 @@ function prepararResena($r, $ident, $dueno) {
 'permisos' => [
     'eliminar' => (bool)($mia || $dueno),
     'editar' => (bool)$mia,
-    'dar_like' => (bool)($ident && !$mia),
-    'reaccionar' => (bool)($ident && !$mia),
+    'dar_like' => (bool)$ident,
+    'reaccionar' => (bool)$ident,
     'responder' => (bool)$ident
 ],
     ];
@@ -326,7 +326,7 @@ if ($accion === 'responder') {
     ]));
 }
 
-/* ---------- Reacciones (una por persona; se puede cambiar o quitar) ----------
+/* ---------- Reacciones (una por persona; se puede cambiar o quitar; también en lo propio) ----------
    reaccionar: tipo = me_gusta | me_encanta | me_divierte | me_asombra | me_entristece | me_enoja, o '' para quitarla.
    like_resena / like_respuesta: botón rápido, pone "me gusta" o quita la reacción que haya. */
 if (in_array($accion, ['reaccionar', 'like_resena', 'like_respuesta'], true)) {
@@ -335,11 +335,7 @@ if (in_array($accion, ['reaccionar', 'like_resena', 'like_respuesta'], true)) {
     if ($id_respuesta !== '') {
         $resp = buscarRespuesta($resena, $id_respuesta);
         if (!$resp) fallo('La respuesta no existe.', 404);
-        $propia = (string)($resp['id_usuario'] ?? '') === $ident['clave'];
-    } else {
-        $propia = $mia;
     }
-    if ($propia) fallo('No puedes reaccionar a lo que tú escribiste.', 403);
 
     $actual = reaccionDe($resp ?? $resena, $ident['clave']);
     if ($accion === 'reaccionar') {
