@@ -61,15 +61,19 @@ function obtenerItemsPedidosVendedor($idv) {
     return $items;
 }
 
-/* Qué puede hacer el taller con SU parte del pedido: 'enviar', 'entregar' o null */
 function accionPedido($pe) {
     $pagado = $pe['estado_pedido'] === 'Pagado'
-           || ($pe['estado_pedido'] === 'Pendiente' && ($pe['metodo'] ?? '') === 'Efectivo');   // se cobra al entregar
+           || ($pe['estado_pedido'] === 'Pendiente' && ($pe['metodo'] ?? '') === 'Efectivo');
+
     if ($pagado && empty($pe['yo_envie'])) return 'enviar';
-    if ($pe['estado_pedido'] === 'Enviado' && empty($pe['yo_entregue'])) return 'entregar';
+
+    if (!empty($pe['yo_envie']) && empty($pe['yo_entregue'])
+        && in_array($pe['estado_pedido'], ['Pagado', 'Pendiente', 'Enviado'], true)) {
+        return 'entregar';
+    }
+
     return null;
 }
-
 function idEstado($nombre) {
     return (int)fila("SELECT id_estado FROM Estado_Pedido WHERE nombre = ?", "s", $nombre)['id_estado'];
 }
@@ -98,7 +102,9 @@ function avanzarPedido($idv, $id_pedido, $accion, $empresa = '', $codigo = '') {
     if ($accion === 'enviar' && accionPedido($pe) !== 'enviar')
         throw new RuntimeException(!empty($pe['yo_envie']) ? 'Ya despachaste tus productos de este pedido.' : 'Este pedido todavía no se puede despachar: el pago aún no está confirmado.');
     if ($accion === 'entregar' && accionPedido($pe) !== 'entregar')
-        throw new RuntimeException(!empty($pe['yo_entregue']) ? 'Ya marcaste tus productos como entregados.' : 'Podrás marcarlo como entregado cuando todos los productos del pedido hayan sido enviados.');
+    throw new RuntimeException(!empty($pe['yo_entregue'])
+    ? 'Ya marcaste tus productos como entregados.'
+    : 'Primero debes despachar tus productos antes de marcarlos como entregados.');
 
     if ($accion === 'enviar') {
         if (!isset(EMPRESAS_ENVIO[$empresa])) throw new RuntimeException('Elige una empresa de envío.');
