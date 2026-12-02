@@ -1,6 +1,7 @@
 <?php
 /* Consultas SQL de productos y favoritos (Reseñas migradas a MongoDB). */
 require_once __DIR__ . '/../includes/helpers.php';
+require_once __DIR__ . '/resenas.php';   // promedio y número de reseñas vienen de la API (MongoDB)
 
 /* Consulta base: taller e imagen principal */
 const SQL_PRODUCTO = "SELECT p.id_producto, p.id_vendedor, p.visible, p.nombre, p.descripcion, p.precio, p.stock,
@@ -20,53 +21,24 @@ const ORDENES_CATALOGO = [
     'nombre'      => 'p.nombre ASC',
 ];
 
-
 function obtenerCatalogo($q = '', $orden = 'valorados', $soloDisponibles = false, $region = '') {
     $orden = ORDENES_CATALOGO[$orden] ?? ORDENES_CATALOGO['recientes'];
     $like = '%' . $q . '%';
-
-    $donde = [
-        "p.visible = 1",
-        "(p.nombre LIKE ? OR p.descripcion LIKE ? OR v.nombre_taller LIKE ? OR v.departamento LIKE ?)"
-    ];
-
+    $donde = ["p.visible = 1", "(p.nombre LIKE ? OR p.descripcion LIKE ? OR v.nombre_taller LIKE ? OR v.departamento LIKE ?)"];
     $tipos = 'ssss';
     $params = [$like, $like, $like, $like];
-
-    if ($soloDisponibles) {
-        $donde[] = 'p.stock > 0';
-    }
-
-    if ($region !== '') {
-        $donde[] = 'v.departamento = ?';
-        $tipos .= 's';
-        $params[] = $region;
-    }
-
-    $productos = filas(
-        SQL_PRODUCTO . " WHERE " . implode(' AND ', $donde) . " ORDER BY " . $orden,
-        $tipos,
-        ...$params
-    );
-
-    require_once __DIR__ . '/resenas.php';
-
-    foreach ($productos as &$producto) {
-        $lista = listarResenasProducto($producto['id_producto']);
-
-        $visibles = array_filter($lista['resenas'], function ($r) {
-            return ($r['estado'] ?? '') === 'aprobada';
+    if ($soloDisponibles) $donde[] = 'p.stock > 0';
+    if ($region !== '') { $donde[] = 'v.departamento = ?'; $tipos .= 's'; $params[] = $region; }
+    $productos = completarValoraciones(filas(SQL_PRODUCTO . " WHERE " . implode(' AND ', $donde) . " ORDER BY " . $orden, $tipos, ...$params));
+    if ($orden === ORDENES_CATALOGO['valorados']) {
+        // Mejor valorados primero: más estrellas, luego más reseñas, luego los más nuevos
+        usort($productos, function ($a, $b) {
+            return [(float)$b['promedio'], (int)$b['num_resenas'], (int)$b['id_producto']]
+               <=> [(float)$a['promedio'], (int)$a['num_resenas'], (int)$a['id_producto']];
         });
-
-        $producto['num_resenas'] = count($visibles);
-        $producto['promedio'] = promedioResenas($visibles);
     }
-
-    unset($producto);
-
     return $productos;
 }
-
 
 /* Regiones que tienen productos, para los filtros del catálogo */
 function obtenerRegiones() {
@@ -79,7 +51,7 @@ function obtenerProductoPorId($id) {
 }
 
 function obtenerRelacionados($id, $limite = 4) {
-    return filas(SQL_PRODUCTO . " WHERE p.id_producto <> ? AND p.stock > 0 AND p.visible = 1 ORDER BY RAND() LIMIT " . (int)$limite, "i", $id);
+    return completarValoraciones(filas(SQL_PRODUCTO . " WHERE p.id_producto <> ? AND p.stock > 0 AND p.visible = 1 ORDER BY RAND() LIMIT " . (int)$limite, "i", $id));
 }
 
 
@@ -106,7 +78,7 @@ function obtenerIdsFavoritos($id_comprador) {
 }
 
 function obtenerFavoritos($id_comprador) {
-    return filas(SQL_PRODUCTO . " JOIN Favorito f ON f.id_producto = p.id_producto WHERE f.id_comprador = ? AND p.visible = 1 ORDER BY f.fecha DESC", "i", $id_comprador);
+    return completarValoraciones(filas(SQL_PRODUCTO . " JOIN Favorito f ON f.id_producto = p.id_producto WHERE f.id_comprador = ? AND p.visible = 1 ORDER BY f.fecha DESC", "i", $id_comprador));
 }
 
 function alternarFavorito($id_comprador, $id_producto) {

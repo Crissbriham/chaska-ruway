@@ -98,6 +98,62 @@ function promedioResenas($resenas) {
     return round($suma / count($resenas), 1);
 }
 
+/* Promedio y número de reseñas de varios productos (para las tarjetas del catálogo).
+   Pide a la API las reseñas de cada producto AL MISMO TIEMPO (curl_multi), así la página no se pone lenta.
+   Si la API no responde, esos productos quedan como "Sin reseñas aún". Devuelve [id => ['promedio', 'num']] */
+function valoracionesDeProductos(array $ids) {
+    $ids = array_values(array_unique(array_map('intval', $ids)));
+    if (!$ids || !function_exists('curl_multi_init')) return [];
+
+    $multi = curl_multi_init();
+    $hilos = [];
+    foreach ($ids as $id) {
+        $ch = curl_init(rtrim(API_RESENAS_URL, '/') . '?' . http_build_query(['id_producto' => $id]));
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_TIMEOUT        => 4,
+            CURLOPT_HTTPHEADER     => ['Accept: application/json', 'X-API-Key: ' . API_RESENAS_KEY],
+        ]);
+        curl_multi_add_handle($multi, $ch);
+        $hilos[$id] = $ch;
+    }
+    do {
+        $estado = curl_multi_exec($multi, $activos);
+        if ($activos) curl_multi_select($multi, 0.5);
+    } while ($activos && $estado === CURLM_OK);
+
+    $resultado = [];
+    foreach ($hilos as $id => $ch) {
+        $codigo = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $datos = json_decode((string)curl_multi_getcontent($ch), true);
+        curl_multi_remove_handle($multi, $ch);
+        curl_close($ch);
+        if ($codigo < 200 || $codigo >= 300 || !is_array($datos)) continue;
+
+        $todas = $datos['datos'] ?? $datos;
+        if (!is_array($todas)) continue;
+        $propias = array_filter($todas, function ($x) use ($id) {
+            return is_array($x) && (int)($x['id_producto'] ?? 0) === $id;
+        });
+        $resultado[$id] = ['promedio' => promedioResenas($propias), 'num' => count($propias)];
+    }
+    curl_multi_close($multi);
+    return $resultado;
+}
+
+/* Pone promedio y num_resenas (de MongoDB) a una lista de productos de MariaDB */
+function completarValoraciones(array $productos) {
+    $val = valoracionesDeProductos(array_column($productos, 'id_producto'));
+    foreach ($productos as &$p) {
+        $v = $val[(int)$p['id_producto']] ?? null;
+        $p['promedio']    = $v ? $v['promedio'] : null;
+        $p['num_resenas'] = $v ? $v['num'] : 0;
+    }
+    unset($p);
+    return $productos;
+}
+
 /* ---------- Escritura (cada una devuelve el resultado de apiResenas) ---------- */
 function crearResena($documento) {
     return apiResenas('POST', '', $documento);
