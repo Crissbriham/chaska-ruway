@@ -1,5 +1,6 @@
 /* Pantallas de pago de pagar.php: tarjeta, Yape/Plin (QR), transferencia y efectivo.
-   El número de tarjeta y el CVV se validan aquí y NUNCA se envían: solo viajan los últimos 4 dígitos. */
+   El número de tarjeta acepta cualquier combinación de 16 dígitos (es una demostración).
+   El número completo y el CVV NUNCA se envían: solo viajan los últimos 4 dígitos. */
 (function () {
   const form = document.querySelector('form[action="pagar.php"]');
   if (!form) return;
@@ -29,6 +30,7 @@
     ocultarError();
     if (m.tipo === 'billetera') iniciarQR(m.nombre);
     else detenerQR();
+    if (m.tipo === 'tarjeta') pintarTarjeta();
     if (m.tipo === 'transferencia') $('transferencia-monto').textContent = soles(PAGO_TOTAL);
     boton.textContent = (m.tipo === 'efectivo' ? 'Confirmar pedido por ' : 'Pagar ') + soles(PAGO_TOTAL);
   }
@@ -49,15 +51,10 @@
     return null;
   }
 
-  // Algoritmo de Luhn: detecta números de tarjeta mal escritos
-  function luhnValido(digitos) {
-    let suma = 0;
-    for (let i = 0; i < digitos.length; i++) {
-      let d = Number(digitos[digitos.length - 1 - i]);
-      if (i % 2 === 1) { d *= 2; if (d > 9) d -= 9; }
-      suma += d;
-    }
-    return digitos.length >= 13 && suma % 10 === 0;
+  // Marca del método elegido (Tarjeta Visa / Tarjeta Mastercard)
+  function marcaDelMetodo() {
+    const m = metodoActual();
+    return m && m.nombre.includes('Mastercard') ? 'Mastercard' : 'Visa';
   }
 
   // Si la tarjeta es de la otra marca, se elige solo el método correcto
@@ -67,15 +64,17 @@
     if (destino && !destino.checked) { destino.checked = true; }
   }
 
-  numero.addEventListener('input', () => {
+  function pintarTarjeta() {
     const d = numero.value.replace(/\D/g, '').slice(0, 16);
     numero.value = d.replace(/(\d{4})(?=\d)/g, '$1 ');
-    const marca = marcaDe(d);
-    $('vista-marca').textContent = marca || 'Tarjeta';
-    $('tarjeta-vista').dataset.marca = marca || '';
+    const segunNumero = marcaDe(d);
+    if (segunNumero) elegirMetodoDeMarca(segunNumero);   // 4... = Visa, 5... = Mastercard
+    const marca = segunNumero || marcaDelMetodo();         // cualquier otro número: la marca elegida
+    $('vista-marca').textContent = marca;
+    $('tarjeta-vista').dataset.marca = marca;
     $('vista-numero').textContent = (d + '•'.repeat(16 - d.length)).replace(/(.{4})(?=.)/g, '$1 ');
-    if (marca) elegirMetodoDeMarca(marca);
-  });
+  }
+  numero.addEventListener('input', pintarTarjeta);
   titular.addEventListener('input', () => { $('vista-titular').textContent = titular.value.toUpperCase() || 'NOMBRE Y APELLIDO'; });
   vence.addEventListener('input', () => {
     let d = vence.value.replace(/\D/g, '').slice(0, 4);
@@ -87,9 +86,8 @@
 
   function validarTarjeta() {
     const d = numero.value.replace(/\D/g, '');
-    const marca = marcaDe(d);
-    if (!marca) return 'Aceptamos tarjetas Visa y Mastercard. Revisa el número.';
-    if (d.length !== 16 || !luhnValido(d)) return 'El número de tarjeta no es válido.';
+    if (d.length !== 16) return 'El número de tarjeta debe tener 16 dígitos.';
+    const marca = marcaDelMetodo();
     if (titular.value.trim().length < 3) return 'Escribe el nombre que aparece en la tarjeta.';
     const m = vence.value.match(/^(0[1-9]|1[0-2])\/(\d{2})$/);
     if (!m) return 'Escribe el vencimiento como MM/AA.';
