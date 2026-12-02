@@ -20,16 +20,53 @@ const ORDENES_CATALOGO = [
     'nombre'      => 'p.nombre ASC',
 ];
 
+
 function obtenerCatalogo($q = '', $orden = 'valorados', $soloDisponibles = false, $region = '') {
     $orden = ORDENES_CATALOGO[$orden] ?? ORDENES_CATALOGO['recientes'];
     $like = '%' . $q . '%';
-    $donde = ["p.visible = 1", "(p.nombre LIKE ? OR p.descripcion LIKE ? OR v.nombre_taller LIKE ? OR v.departamento LIKE ?)"];
+
+    $donde = [
+        "p.visible = 1",
+        "(p.nombre LIKE ? OR p.descripcion LIKE ? OR v.nombre_taller LIKE ? OR v.departamento LIKE ?)"
+    ];
+
     $tipos = 'ssss';
     $params = [$like, $like, $like, $like];
-    if ($soloDisponibles) $donde[] = 'p.stock > 0';
-    if ($region !== '') { $donde[] = 'v.departamento = ?'; $tipos .= 's'; $params[] = $region; }
-    return filas(SQL_PRODUCTO . " WHERE " . implode(' AND ', $donde) . " ORDER BY " . $orden, $tipos, ...$params);
+
+    if ($soloDisponibles) {
+        $donde[] = 'p.stock > 0';
+    }
+
+    if ($region !== '') {
+        $donde[] = 'v.departamento = ?';
+        $tipos .= 's';
+        $params[] = $region;
+    }
+
+    $productos = filas(
+        SQL_PRODUCTO . " WHERE " . implode(' AND ', $donde) . " ORDER BY " . $orden,
+        $tipos,
+        ...$params
+    );
+
+    require_once __DIR__ . '/resenas.php';
+
+    foreach ($productos as &$producto) {
+        $lista = listarResenasProducto($producto['id_producto']);
+
+        $visibles = array_filter($lista['resenas'], function ($r) {
+            return ($r['estado'] ?? '') === 'aprobada';
+        });
+
+        $producto['num_resenas'] = count($visibles);
+        $producto['promedio'] = promedioResenas($visibles);
+    }
+
+    unset($producto);
+
+    return $productos;
 }
+
 
 /* Regiones que tienen productos, para los filtros del catálogo */
 function obtenerRegiones() {
