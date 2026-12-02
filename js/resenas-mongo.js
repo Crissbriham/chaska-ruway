@@ -8,26 +8,15 @@
    tiene su propio botón "Ver N respuestas". Al eliminar un comentario, PHP elimina
    también todas sus respuestas anidadas.
 
-   Reacciones como en Facebook: pasar el mouse (o mantener presionado en el celular) sobre
-   "Me gusta" abre las 6 reacciones; un clic rápido pone o quita "Me gusta".
+   Me gusta: ♡ sin voto, ♥ con voto (uno por persona; no se da a lo propio).
    Quien escribió una reseña o respuesta puede editarla (queda la marca "editado"). */
 const API_RESENAS = 'resenas_api.php';
 const NIVEL_MAXIMO_SANGRIA = 6;   // desde este nivel los comentarios dejan de correrse a la derecha
-
-const REACCIONES = {
-  me_gusta:      { emoji: '👍', texto: 'Me gusta',      color: '#1B66C9' },
-  me_encanta:    { emoji: '❤️', texto: 'Me encanta',    color: '#D6204E' },
-  me_divierte:   { emoji: '😆', texto: 'Me divierte',   color: '#C97A00' },
-  me_asombra:    { emoji: '😮', texto: 'Me asombra',    color: '#C97A00' },
-  me_entristece: { emoji: '😢', texto: 'Me entristece', color: '#C97A00' },
-  me_enoja:      { emoji: '😡', texto: 'Me enoja',      color: '#C4501B' }
-};
 
 const estado = {
   datos: null,
   editando: null,       // { idResena, idRespuesta } o null
   edicion: { titulo: '', texto: '' },
-  suprimirClic: false,  // tras mantener presionado en el celular no se cuenta como clic
   abiertos: new Set(),  // claves desplegadas: 'r-<idResena>' para reseñas, 'n-<idRespuesta>' para comentarios
   respondiendo: null,   // { idResena, idRespuesta, username } o null
   borrador: ''
@@ -132,36 +121,18 @@ function dibujar() {
     : '<div class="caja"><p class="ayuda">Todavía no hay reseñas para este producto.</p></div>';
 }
 
-/* Reacciones: botón principal + menú con las 6 + resumen (íconos más usados y total) */
-function htmlReacciones(item, idResena, idRespuesta) {
-  const rx = item.reacciones || { total: 0, top: [], conteo: {} };
-  const detalle = Object.entries(rx.conteo || {})
-    .map(([k, n]) => `${REACCIONES[k] ? REACCIONES[k].texto : k}: ${n}`).join(' · ');
-  const resumen = rx.total > 0
-    ? `<span class="rx-resumen" title="${escaparHTML(detalle)}">
-         <span class="rx-iconos" aria-hidden="true">${(rx.top || []).map((k) => REACCIONES[k] ? `<span>${REACCIONES[k].emoji}</span>` : '').join('')}</span>
-         <span>${rx.total}</span><span class="sr"> reacciones (${escaparHTML(detalle)})</span>
-       </span>`
-    : '';
-
+/* Corazón: ♡ sin voto, ♥ con voto. En lo propio solo se ve el número. */
+function botonVoto(accion, item, idResena, idRespuesta) {
+  const likes = Number(item.likes) || 0;
   const conSesion = estado.datos && estado.datos.sesion;
-  if (conSesion && !(item.permisos && item.permisos.reaccionar)) return resumen;   // lo propio: solo se ve el resumen
-
-  const datos = `data-resena="${escaparHTML(idResena)}"` + (idRespuesta ? ` data-resp="${escaparHTML(idRespuesta)}"` : '');
-  const mia = item.mi_reaccion && REACCIONES[item.mi_reaccion];
-  const opciones = Object.entries(REACCIONES).map(([k, v]) =>
-    `<button type="button" class="rx-opcion${item.mi_reaccion === k ? ' rx-opcion--on' : ''}" data-accion="reaccionar"
-             data-tipo="${k}" ${datos} title="${v.texto}" aria-label="${v.texto}">${v.emoji}</button>`).join('');
-
-  return `
-    <span class="rx" ${datos}>
-      <button type="button" class="rx-boton${mia ? ' rx-boton--on' : ''}" data-accion="reaccion_rapida" ${datos}
-              ${mia ? `style="color:${mia.color}"` : ''} aria-pressed="${!!mia}"
-              aria-label="${mia ? 'Quitar tu reacción ' + mia.texto : 'Me gusta (mantén para ver más reacciones)'}">
-        <span class="rx-emoji" aria-hidden="true">${mia ? mia.emoji : '👍'}</span>${mia ? mia.texto : 'Me gusta'}
-      </button>
-      <span class="rx-menu" role="group" aria-label="Elegir reacción">${opciones}</span>
-    </span>${resumen}`;
+  if (conSesion && !(item.permisos && item.permisos.dar_like)) {
+    return `<span class="rs-like rs-like--fijo" title="Me gusta">♡ ${likes}</span>`;
+  }
+  const dioLike = !!item.dio_like;
+  const datos = `data-accion="${accion}" data-resena="${escaparHTML(idResena)}"`
+    + (idRespuesta ? ` data-resp="${escaparHTML(idRespuesta)}"` : '');
+  return `<button type="button" class="rs-like${dioLike ? ' rs-like--on' : ''}" ${datos}
+            aria-pressed="${dioLike}" aria-label="${dioLike ? 'Quitar me gusta' : 'Me gusta'}">${dioLike ? '♥' : '♡'} ${likes}</button>`;
 }
 
 /* Formulario para editar una reseña (con título) o una respuesta */
@@ -271,7 +242,7 @@ function htmlNodo(nodo, idResena, nivel) {
       <div class="rd-cuerpo">
         ${estaEditando(idResena, h.id_respuesta) ? htmlFormEdicion(false) : `<p class="rs-texto">${textoHTML(h.comentario)}</p>`}
         <div class="rs-acciones">
-          ${htmlReacciones(h, idResena, h.id_respuesta)}
+          ${botonVoto('like_respuesta', h, idResena, h.id_respuesta)}
           <button type="button" class="rs-enlace" data-accion="abrir_respuesta"
                   data-resena="${idRes}" data-resp="${idR}" data-usuario="${escaparHTML(h.username)}">Responder</button>
           ${h.permisos.editar
@@ -312,7 +283,7 @@ ${r.etiqueta ? `<span class="rs-etiqueta">${escaparHTML(r.etiqueta)}</span>` : '
         ${r.comentario ? `<p>${textoHTML(r.comentario)}</p>` : ''}`}
       <span class="resena__autor">Por <strong>${escaparHTML(r.username)}</strong> · ${escaparHTML(tiempoRelativo(r.fecha_publicacion) || 'Reciente')}${marcaEditado(r)}</span>
       <div class="rs-acciones">
-        ${htmlReacciones(r, r.id, null)}
+        ${botonVoto('like_resena', r, r.id, null)}
         <button type="button" class="rs-enlace" data-accion="abrir_respuesta" data-resena="${id}">Responder</button>
         ${r.permisos.editar
           ? `<button type="button" class="rs-enlace" data-accion="editar" data-resena="${id}">Editar</button>` : ''}
@@ -372,51 +343,6 @@ function buscarItem(idResena, idRespuesta) {
   return r.respuestas.find((h) => h.id_respuesta === idRespuesta) || null;
 }
 
-/* ---------- Menú de reacciones: se abre al pasar el mouse o al mantener presionado ---------- */
-let menuAbierto = null;
-let timerAbrir = null;
-let timerCerrar = null;
-let timerPresion = null;
-
-function abrirMenu(rx) {
-  clearTimeout(timerCerrar);
-  if (menuAbierto && menuAbierto !== rx) menuAbierto.classList.remove('rx--abierto');
-  rx.classList.add('rx--abierto');
-  menuAbierto = rx;
-}
-function cerrarMenus() {
-  clearTimeout(timerAbrir);
-  if (menuAbierto) menuAbierto.classList.remove('rx--abierto');
-  menuAbierto = null;
-}
-
-function activarMenuReacciones(lista) {
-  lista.addEventListener('mouseover', (ev) => {
-    const rx = ev.target.closest('.rx');
-    if (!rx || rx.contains(ev.relatedTarget)) return;
-    clearTimeout(timerCerrar);
-    clearTimeout(timerAbrir);
-    timerAbrir = setTimeout(() => abrirMenu(rx), 450);
-  });
-  lista.addEventListener('mouseout', (ev) => {
-    const rx = ev.target.closest('.rx');
-    if (!rx || rx.contains(ev.relatedTarget)) return;
-    clearTimeout(timerAbrir);
-    timerCerrar = setTimeout(cerrarMenus, 350);
-  });
-  // Celular: mantener presionado el botón abre las reacciones
-  lista.addEventListener('pointerdown', (ev) => {
-    const boton = ev.target.closest('.rx-boton');
-    if (!boton || ev.pointerType === 'mouse') return;
-    timerPresion = setTimeout(() => { estado.suprimirClic = true; abrirMenu(boton.closest('.rx')); }, 450);
-  });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => lista.addEventListener(t, () => clearTimeout(timerPresion)));
-  lista.addEventListener('contextmenu', (ev) => { if (ev.target.closest('.rx-boton')) ev.preventDefault(); });
-  // Clic fuera del menú lo cierra; Escape también
-  document.addEventListener('click', (ev) => { if (menuAbierto && !ev.target.closest('.rx')) cerrarMenus(); });
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cerrarMenus(); });
-}
-
 async function manejarClic(ev) {
   const boton = ev.target.closest('[data-accion]');
   if (!boton) return;
@@ -474,21 +400,11 @@ async function manejarClic(ev) {
         break;
       }
 
-      case 'reaccion_rapida':
-        if (estado.suprimirClic) { estado.suprimirClic = false; return; }   // fue "mantener presionado"
+      case 'like_resena':
+      case 'like_respuesta': {
         if (!estado.datos.sesion) { window.location.href = 'login.php'; return; }
         boton.disabled = true;
-        await llamar({ accion: idRespuesta ? 'like_respuesta' : 'like_resena', id_resena: idResena, id_respuesta: idRespuesta });
-        await cargarResenas();
-        break;
-
-      case 'reaccionar': {
-        if (!estado.datos.sesion) { window.location.href = 'login.php'; return; }
-        // Elegir la misma reacción que ya tienes la quita
-        const item = buscarItem(idResena, idRespuesta);
-        const tipo = item && item.mi_reaccion === boton.dataset.tipo ? '' : boton.dataset.tipo;
-        cerrarMenus();
-        await llamar({ accion: 'reaccionar', id_resena: idResena, id_respuesta: idRespuesta, tipo });
+        await llamar({ accion, id_resena: idResena, id_respuesta: idRespuesta });
         await cargarResenas();
         break;
       }
@@ -556,7 +472,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (ev.target.id === 'rs-edit-texto') estado.edicion.texto = ev.target.value;
       if (ev.target.id === 'rs-edit-titulo') estado.edicion.titulo = ev.target.value;
     });
-    activarMenuReacciones(lista);
   }
   cargarResenas();
 });
