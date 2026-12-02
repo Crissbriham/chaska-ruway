@@ -172,11 +172,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $dueno = esDueno($p, $ident);
     $visibles = array_values(array_filter($lista['resenas'], 'estadoVisible'));
 
-// ¿Puede esta persona publicar una reseña?
 $motivo = null;
 if (!$ident) $motivo = 'login';
 elseif ($ident['tipo'] === 'vendedor') $motivo = 'vendedor';
-elseif (resenaDeComprador($lista['resenas'], $ident['id'])) $motivo = 'ya_reseno';
 
     salida([
         'ok'                => true,
