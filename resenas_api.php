@@ -115,8 +115,12 @@ function prepararRespuesta($h, $ident, $dueno) {
         'likes'        => (int)($h['likes'] ?? 0),
         'dio_like'     => $ident ? in_array($ident['clave'], $likesPor, true) : false,
         'responde_a'   => $a ? ['id_respuesta' => (string)($a['id_respuesta'] ?? ''), 'username' => (string)($a['username'] ?? '')] : null,
-        'permisos'     => ['eliminar' => (bool)($dueno || $mia), 'dar_like' => (bool)($ident && !$mia)],
-    ];
+'permisos' => [
+    'eliminar' => (bool)($dueno || $mia),
+    'editar' => (bool)$mia,
+    'dar_like' => (bool)($ident && !$mia)
+],
+];
 }
 
 function prepararResena($r, $ident, $dueno) {
@@ -141,8 +145,9 @@ function prepararResena($r, $ident, $dueno) {
         'dio_like'          => $ident ? in_array($ident['clave'], $likesPor, true) : false,
         'respuestas'        => $hilos,
         'total_respuestas'  => count($hilos),
-  'permisos' => [
+'permisos' => [
     'eliminar' => (bool)($mia || $dueno),
+    'editar' => (bool)$mia,
     'dar_like' => (bool)($ident && !$mia),
     'responder' => (bool)$ident
 ],
@@ -254,6 +259,41 @@ $id_respuesta = limpiar($in['id_respuesta'] ?? '');
 if ($id_respuesta !== '' && !preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id_respuesta)) fallo('Respuesta no válida.');
 
 $mia = $ident['tipo'] === 'comprador' && (int)($resena['id_comprador'] ?? 0) === $ident['id'];
+/* ---------- Editar reseña ---------- */
+if ($accion === 'editar_resena') {
+    if (!$mia) fallo('Solo quien escribió la reseña puede editarla.', 403);
+
+    $titulo = recortar(limpiar($in['titulo'] ?? ''), MAX_TITULO);
+    $coment = limpiar($in['comentario'] ?? '');
+
+    if ($coment === '') fallo('Escribe un comentario.');
+    if (largo($coment) > MAX_COMENTARIO_RESENA) {
+        fallo('El comentario es demasiado largo (máximo ' . MAX_COMENTARIO_RESENA . ' caracteres).');
+    }
+
+    terminar(actualizarResena($id_resena, [
+        'titulo' => $titulo,
+        'comentario' => $coment
+    ]));
+}
+
+/* ---------- Editar respuesta ---------- */
+if ($accion === 'editar_respuesta') {
+    $resp = $id_respuesta !== '' ? buscarRespuesta($resena, $id_respuesta) : null;
+    if (!$resp) fallo('La respuesta no existe.', 404);
+
+    $autor = (string)($resp['id_usuario'] ?? '') === $ident['clave'];
+    if (!$autor) fallo('Solo quien escribió la respuesta puede editarla.', 403);
+
+    $coment = limpiar($in['comentario'] ?? '');
+
+    if ($coment === '') fallo('Escribe una respuesta.');
+    if (largo($coment) > MAX_COMENTARIO_RESPUESTA) {
+        fallo('La respuesta es demasiado larga (máximo ' . MAX_COMENTARIO_RESPUESTA . ' caracteres).');
+    }
+
+    terminar(actualizarRespuesta($id_resena, $id_respuesta, $coment));
+}
 
 /* ---------- Responder (a la reseña o a otra respuesta) ---------- */
 if ($accion === 'responder') {

@@ -114,7 +114,17 @@ function likeResena($id_resena, $usuario) {
 function agregarRespuesta($id_resena, $respuesta) {
     return apiResenas('POST', '/' . rawurlencode($id_resena) . '/respuestas', $respuesta);
 }
+function actualizarResena($id_resena, $cambios) {
+    return apiResenas('PUT', '/' . rawurlencode($id_resena), $cambios);
+}
 
+function actualizarRespuesta($id_resena, $id_respuesta, $comentario) {
+    return apiResenas(
+        'PUT',
+        '/' . rawurlencode($id_resena) . '/respuestas/' . rawurlencode($id_respuesta),
+        ['comentario' => $comentario]
+    );
+}
 function eliminarRespuesta($id_resena, $id_respuesta) {
     return apiResenas('DELETE', '/' . rawurlencode($id_resena) . '/respuestas/' . rawurlencode($id_respuesta));
 }
